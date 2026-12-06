@@ -44,14 +44,17 @@ const lines = computed(() =>
 const ghosts = computed(() => (marks.value?.ghost ?? []).map(ends));
 
 const svg = useTemplateRef("svg");
-const drag = ref<{ view: ViewName; from: Pt; to: Pt | null; ok: boolean } | null>(null);
+/** the stroke in progress: a line is drawn from the last dot passed to each next one, (x,y) is the pointer */
+const drag = ref<{ view: ViewName; from: Pt; x: number; y: number } | null>(null);
+/** how close the pointer must pass to a dot */
+const REACH = 0.45;
 const erasing = ref(false);
 const dragLine = computed(() => {
   const d = drag.value;
   if (!d) return null;
   const [x1, y1] = pos(d.view, ...d.from);
-  const [x2, y2] = d.to ? pos(d.view, ...d.to) : [x1, y1];
-  return { x1, y1, x2, y2, ok: d.ok, moved: !!d.to };
+  const [x2, y2] = pos(d.view, d.x, d.y);
+  return { x1, y1, x2, y2 };
 });
 
 /** pointer → the grid under it (with half a cell of slack) and the position in that grid's units */
@@ -76,7 +79,7 @@ function down(ev: PointerEvent) {
     // right button always erases
     erasing.value = true;
     if (at) eraseAt(at.view, at.gx, at.gy);
-  } else if (at) drag.value = { view: at.view, from: at.dot, to: null, ok: false };
+  } else if (at) drag.value = { view: at.view, from: at.dot, x: at.gx, y: at.gy };
 }
 function move(ev: PointerEvent) {
   if (erasing.value) {
@@ -86,15 +89,23 @@ function move(ev: PointerEvent) {
   }
   const d = drag.value;
   if (!d) return;
-  const to = locate(ev, d.view)!.dot;
-  d.to = to[0] === d.from[0] && to[1] === d.from[1] ? null : to;
-  d.ok = !!d.to && !!viewUnits(d.view, d.from, d.to, mode.value === "slope");
+  const { gx, gy, dot } = locate(ev, d.view)!;
+  d.x = gx;
+  d.y = gy;
+  if (
+    Math.hypot(dot[0] - gx, dot[1] - gy) > REACH ||
+    !viewUnits(d.view, d.from, dot, mode.value === "slope")
+  )
+    return;
+  // drawn as soon as the dot is reached; the stroke goes on from there
+  drawLine(d.view, d.from, dot);
+  d.from = dot;
+  endStroke();
+  if (solved.value) cancel();
 }
 function up(ev: PointerEvent) {
   move(ev); // the release point counts even if no move event preceded it
-  const d = drag.value;
-  if (!d && !erasing.value) return;
-  if (d?.to) drawLine(d.view, d.from, d.to);
+  if (!drag.value && !erasing.value) return;
   cancel();
   endStroke();
 }
@@ -158,12 +169,11 @@ function cancel() {
     />
     <template v-if="dragLine">
       <line
-        v-if="dragLine.moved"
         :x1="dragLine.x1"
         :y1="dragLine.y1"
         :x2="dragLine.x2"
         :y2="dragLine.y2"
-        :stroke="dragLine.ok ? 'var(--ink)' : 'var(--bad)'"
+        stroke="var(--ink)"
         stroke-width=".07"
         stroke-linecap="round"
         opacity=".75"

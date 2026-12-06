@@ -9,7 +9,7 @@ import { maxTh } from "../game/model";
 import { camera, HOME, solidFaces } from "../game/solid";
 import type { Pt } from "../game/types";
 
-const { sol, tool, puzzle } = useGame();
+const { sol, tool, puzzle, mode } = useGame();
 const { mine, solved, marks, beginStroke, endStroke, drawLine, eraseAt } = useDrawing();
 
 const PAD = 0.5;
@@ -23,8 +23,10 @@ const LEGEND = [
 ] as const;
 
 const svg = useTemplateRef("svg");
-/** the line being dragged; `to` is null while still on the start dot */
-const drag = ref<{ from: Pt; to: Pt | null; ok: boolean } | null>(null);
+/** the stroke in progress: a line is drawn from the last dot passed to each next one, (x,y) is the pointer */
+const drag = ref<{ from: Pt; x: number; y: number } | null>(null);
+/** how close the pointer must pass to a dot; a slope line runs 0.5 from the dots beside it */
+const reach = computed(() => (mode.value === "slope" ? 0.3 : 0.45));
 const erasing = ref(false);
 
 const ends = (key: string) => {
@@ -50,8 +52,7 @@ const dragLine = computed(() => {
   const d = drag.value;
   if (!d) return null;
   const [x1, y1] = toScreen(...d.from);
-  const [x2, y2] = d.to ? toScreen(...d.to) : [x1, y1];
-  return { x1, y1, x2, y2, ok: d.ok, moved: !!d.to };
+  return { x1, y1, x2: d.x, y2: d.y };
 });
 
 /* Once solved, dragging turns the solid. `spun` swaps the flat picture for the 3D one;
@@ -159,7 +160,7 @@ function down(ev: PointerEvent) {
     // right button always erases
     erasing.value = true;
     eraseAt(x, y);
-  } else drag.value = { from: nearestDot(x, y), to: null, ok: false };
+  } else drag.value = { from: nearestDot(x, y), x, y };
 }
 function move(ev: PointerEvent) {
   if (turning) {
@@ -173,16 +174,21 @@ function move(ev: PointerEvent) {
   if (erasing.value) return eraseAt(x, y);
   const d = drag.value;
   if (!d) return;
+  d.x = x;
+  d.y = y;
   const to = nearestDot(x, y);
-  d.to = to[0] === d.from[0] && to[1] === d.from[1] ? null : to;
-  d.ok = !!d.to && !!unitsBetween(d.from, d.to);
+  const [tx, ty] = toScreen(...to);
+  if (Math.hypot(tx - x, ty - y) > reach.value || !unitsBetween(d.from, to)) return;
+  // drawn as soon as the dot is reached; the stroke goes on from there
+  drawLine(d.from, to);
+  d.from = to;
+  endStroke();
+  if (solved.value) cancel();
 }
 function up(ev: PointerEvent) {
   move(ev); // the release point counts even if no move event preceded it
   if (turning) return cancel();
-  const d = drag.value;
-  if (!d && !erasing.value) return;
-  if (d?.to) drawLine(d.from, d.to);
+  if (!drag.value && !erasing.value) return;
   cancel();
   endStroke();
 }
@@ -271,12 +277,11 @@ function cancel() {
     </template>
     <template v-if="dragLine">
       <line
-        v-if="dragLine.moved"
         :x1="dragLine.x1"
         :y1="dragLine.y1"
         :x2="dragLine.x2"
         :y2="dragLine.y2"
-        :stroke="dragLine.ok ? 'var(--ink)' : 'var(--bad)'"
+        stroke="var(--ink)"
         stroke-width=".085"
         stroke-linecap="round"
         opacity=".75"

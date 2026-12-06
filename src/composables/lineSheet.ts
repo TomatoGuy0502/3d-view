@@ -36,6 +36,12 @@ export function createLineSheet(name: Play, rules: Rules) {
     history.push([...mine.value]);
     if (history.length > 200) history.shift();
   }
+  /** one undo step per stroke, however many pieces it draws or erases */
+  function saveStroke() {
+    if (strokeSaved) return;
+    pushHistory();
+    strokeSaved = true;
+  }
   function save() {
     updateSave((s) => ((s.draw ??= {})[slot()] = [...mine.value]));
   }
@@ -86,15 +92,12 @@ export function createLineSheet(name: Play, rules: Rules) {
       if (!solved.value) marks.value = guide();
     },
     add(units: string[]) {
-      pushHistory();
+      saveStroke();
       for (const k of units) mine.value.add(k);
     },
     erase(key: string | null) {
       if (!key) return;
-      if (!strokeSaved) {
-        pushHistory();
-        strokeSaved = true;
-      }
+      saveStroke();
       mine.value.delete(key);
     },
     undo() {

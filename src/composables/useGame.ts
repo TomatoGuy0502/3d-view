@@ -8,12 +8,12 @@ export type Tool = "draw" | "erase";
 export type MessageKind = "" | "good" | "bad";
 
 const INTRO: Record<Play, string> = {
-  draw: "在兩個點之間拖曳畫線，右鍵擦掉。畫在畫板哪個位置都可以，畫對了會自動過關。",
-  reverse: "看左邊的立體圖，在三個格子裡拖曳畫出上、前、右視圖，右鍵擦掉。",
+  draw: "按住從一個點拖到下一個點，經過就畫好，可以一筆連著畫；右鍵擦掉。畫在畫板哪個位置都可以，畫對了會自動過關。",
+  reverse: "看左邊的立體圖，在三個格子裡按住拖過一個個點，畫出上、前、右視圖，右鍵擦掉。",
   build: "點地板或積木往上疊，右鍵拿掉，堆出符合三視圖的形狀。",
 };
 const TRACE =
-  "第 1 題是描線關：照著綠色虛線，在兩個點之間拖曳描一遍。描完對照左邊的三視圖，看每一面是怎麼畫出來的。";
+  "第 1 題是描線關：按住沿著綠色虛線拖過每個點，經過就畫好。描完對照左邊的三視圖，看每一面是怎麼畫出來的。";
 const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
 
 // One game per page: state lives at module level so every component shares it.
