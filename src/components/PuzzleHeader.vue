@@ -5,8 +5,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Contrast,
+  Download,
   Link,
   Moon,
+  Share,
   Sun,
 } from "@lucide/vue";
 import { ref, useTemplateRef } from "vue";
@@ -62,6 +64,29 @@ async function copyLink() {
     say("複製不了，請直接複製網址列的網址。", "bad");
   }
 }
+/* Installing to the home screen. Chrome hands over its own prompt to show when asked; Safari on
+   an iPhone or iPad has no prompt at all, so there the steps are spelled out instead. */
+interface InstallPrompt extends Event {
+  prompt(): Promise<unknown>;
+}
+let installPrompt: InstallPrompt | null = null;
+const canInstall = ref(false);
+addEventListener("beforeinstallprompt", (ev) => {
+  ev.preventDefault(); // no banner of the browser's own: the button in the overview asks
+  installPrompt = ev as InstallPrompt;
+  canInstall.value = true;
+});
+addEventListener("appinstalled", () => (canInstall.value = false));
+async function install() {
+  dialog.value!.close();
+  await installPrompt?.prompt();
+  canInstall.value = false; // a prompt can be used once
+}
+// an iPad says it is a Mac, but a Mac has no touch screen
+const iOS =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+const showSteps = iOS && !matchMedia("(display-mode: standalone)").matches;
 function pick(n: number) {
   dialog.value!.close();
   setLevel(n);
@@ -145,6 +170,12 @@ function pick(n: number) {
         <button class="more" @click="copyLink">
           <Link :size="16" />複製第 {{ level }} 題的連結
         </button>
+        <button v-if="canInstall" class="more" @click="install">
+          <Download :size="16" />安裝到這台裝置
+        </button>
+        <p v-else-if="showSteps" class="steps">
+          想放到主畫面、沒網路也能玩：按瀏覽器的「分享」<Share :size="14" />，再選「加入主畫面」。
+        </p>
       </div>
     </dialog>
   </header>
@@ -219,6 +250,15 @@ dialog::backdrop {
 .more {
   margin-top: 10px;
   color: var(--muted);
+}
+.steps {
+  margin: 12px 0 0;
+  max-width: 318px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.steps svg {
+  vertical-align: -2px;
 }
 .tally {
   margin: 0 0 12px;
