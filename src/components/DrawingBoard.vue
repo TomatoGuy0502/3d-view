@@ -3,6 +3,7 @@ import { computed, ref, useTemplateRef, watch } from "vue";
 import { svgPoint } from "../composables/svgPoint";
 import { useDrawing } from "../composables/useDrawing";
 import { useGame } from "../composables/useGame";
+import { buzz } from "../composables/useHaptics";
 import { useSpin } from "../composables/useSpin";
 import { C, KX, MY, nearestDot, toScreen } from "../game/board";
 import { segEnds, unitsBetween } from "../game/lattice";
@@ -107,6 +108,7 @@ function move(ev: PointerEvent) {
   if (Math.hypot(tx - x, ty - y) > reach.value || !unitsBetween(d.from, to)) return;
   // drawn as soon as the dot is reached; the stroke goes on from there
   drawLine(d.from, to);
+  buzz();
   d.from = to;
   endStroke();
   if (solved.value) cancel();

@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef } from "vue";
 import { svgPoint } from "../composables/svgPoint";
 import { useGame } from "../composables/useGame";
+import { buzz } from "../composables/useHaptics";
 import { useReverse } from "../composables/useReverse";
 import type { Pt } from "../game/types";
 import { parseViewSeg, VIEW_NAMES, type ViewName, viewUnits } from "../game/viewDrawing";
@@ -99,6 +100,7 @@ function move(ev: PointerEvent) {
     return;
   // drawn as soon as the dot is reached; the stroke goes on from there
   drawLine(d.view, d.from, dot);
+  buzz();
   d.from = dot;
   endStroke();
   if (solved.value) cancel();

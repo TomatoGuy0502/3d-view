@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Download, Moon, Settings, Share, Sun } from "@lucide/vue";
 import { ref, useTemplateRef } from "vue";
+import { canBuzz, haptics } from "../composables/useHaptics";
 import { dark, toggleTheme } from "../composables/useTheme";
 
 /** The gear in the top bar and the dialog it opens: what is set once, not per puzzle */
@@ -49,6 +50,12 @@ const showSteps = iOS && !matchMedia("(display-mode: standalone)").matches;
         <span>主題</span>
         <button @click="toggleTheme">
           <component :is="dark ? Moon : Sun" :size="16" />{{ dark ? "深色" : "淺色" }}
+        </button>
+      </div>
+      <div v-if="canBuzz" class="row">
+        <span>畫到點、放積木時震動</span>
+        <button :aria-pressed="haptics" @click="haptics = !haptics">
+          {{ haptics ? "開" : "關" }}
         </button>
       </div>
       <div v-if="canInstall" class="row">

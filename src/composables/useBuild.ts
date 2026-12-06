@@ -4,6 +4,7 @@ import { loadSave, updateSave } from "../game/storage";
 import type { Model } from "../game/types";
 import { gridEdges, views } from "../game/views";
 import { level, markDone, play, puzzle, say, slot, tool } from "./useGame";
+import { buzz } from "./useHaptics";
 
 // Build play: stack cubes on an N×N floor until the three views match
 export const FLOOR = 4;
@@ -95,6 +96,7 @@ function tap(x: number, y: number, remove = tool.value === "erase") {
     pushHistory();
     heights.value[x][y]++;
     dropped.value = { x, y, z: h };
+    buzz();
   }
   save();
   settle();
