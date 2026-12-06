@@ -67,7 +67,7 @@ const want = (x: number, y: number) => guide.value.some((g) => g.x === x && g.y 
 
 // Once solved, dragging turns the floor and what stands on it about the middle of the board
 const svg = useTemplateRef("svg");
-const { spun, goHome, reset, grab, drag, release, key, lens } = useSpin();
+const { spun, reset, grab, drag, release, key, lens } = useSpin();
 watch([solved, puzzle], reset);
 // the flat floor is drawn afresh after a turn: the last cube must not fall onto it a second time
 watch(spun, () => (dropped.value = null));
@@ -110,7 +110,6 @@ const VIEW_LABELS = ["上", "前", "右"];
     @pointermove="drag"
     @pointerup="release"
     @pointercancel="release"
-    @dblclick="goHome"
     @keydown="solved && key($event)"
     @contextmenu.prevent
   >

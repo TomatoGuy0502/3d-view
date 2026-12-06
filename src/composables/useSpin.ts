@@ -7,7 +7,7 @@ const MS = 250;
 
 /**
  * Turning a finished solid by dragging or with the arrow keys. `spun` tells the board to swap
- * its flat picture for the 3D one; a double click or Home (goHome) turns it back.
+ * its flat picture for the 3D one; pressing twice or Home turns it back.
  * The board decides when turning is allowed and calls reset() when its solid changes.
  */
 export function useSpin() {
@@ -19,6 +19,8 @@ export function useSpin() {
   /** last pointer position while turning */
   let turning: { x: number; y: number } | null = null;
   let raf = 0;
+  /** the last press, to tell a double one */
+  let last = { t: 0, x: 0, y: 0 };
 
   /** slide out to the turning place, or (home) turn and slide back */
   function glide(home: boolean) {
@@ -56,7 +58,6 @@ export function useSpin() {
   return {
     spun,
     slide,
-    goHome,
     /** back to the flat picture at once */
     reset() {
       cancelAnimationFrame(raf);
@@ -67,12 +68,18 @@ export function useSpin() {
     },
     /** pointer down */
     grab(ev: PointerEvent) {
+      // a second press soon after and close by turns it back. Counted here, not left to dblclick,
+      // which touch screens do not send for a board that takes its own touches
+      const again =
+        ev.timeStamp - last.t < 350 && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 30;
+      last = again ? { t: 0, x: 0, y: 0 } : { t: ev.timeStamp, x: ev.clientX, y: ev.clientY };
+      if (again) return void goHome();
       turning = { x: ev.clientX, y: ev.clientY };
     },
     /** pointer move; false when no turn is going on */
     drag(ev: PointerEvent) {
       if (!turning) return false;
-      // nothing happens until the pointer really moves, so a double click stays a double click
+      // nothing happens until the pointer really moves, so a tap does not turn it
       const [dx, dy] = [ev.clientX - turning.x, ev.clientY - turning.y];
       if (dx || dy) turn(-dx * 0.01, dy * 0.01);
       turning = { x: ev.clientX, y: ev.clientY };

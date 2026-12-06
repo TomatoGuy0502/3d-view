@@ -58,7 +58,7 @@ const dragLine = computed(() => {
 });
 
 // Once solved, dragging turns the solid: it slides from where it was drawn to the middle of the board
-const { spun, goHome, reset, grab, drag: spin, release, key, lens } = useSpin();
+const { spun, reset, grab, drag: spin, release, key, lens } = useSpin();
 // a new puzzle, an undo or a clear replaces the marks: back to the drawing at once
 watch(marks, reset);
 
@@ -135,7 +135,6 @@ function cancel() {
     role="application"
     :aria-label="solved ? '立體圖：拖曳或按方向鍵旋轉，點兩下或按 Home 還原' : '等角點陣畫板'"
     :tabindex="solved ? 0 : -1"
-    @dblclick="goHome"
     @keydown="solved && key($event)"
     @pointerdown.prevent="down"
     @pointermove="move"

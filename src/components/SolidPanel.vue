@@ -19,7 +19,7 @@ const faces = computed(() =>
 );
 
 // Once the views are drawn, dragging turns the solid to check them against it
-const { spun, slide, goHome, reset, grab, drag, release, key, lens } = useSpin();
+const { spun, slide, reset, grab, drag, release, key, lens } = useSpin();
 watch([solved, puzzle], reset);
 /** the middle of the solid, and where that is in the picture */
 const mid = computed(() => {
@@ -81,7 +81,6 @@ const lines = computed(() =>
         solved ? '立體圖：拖曳或按方向鍵旋轉，點兩下或按 Home 還原' : '從右前上方看到的立體圖'
       "
       :tabindex="solved ? 0 : -1"
-      @dblclick="goHome"
       @keydown="solved && key($event)"
       @pointerdown="down"
       @pointermove="drag"
