@@ -46,7 +46,7 @@ function settle(cheer = true) {
   solved.value = matches.value.every(Boolean);
   if (!solved.value) return;
   markDone(cheer);
-  say("答對了！按 ▶ 挑戰下一題，或按「清空」再堆一次。", "good");
+  say("答對了！按 ▶ 挑戰下一題，或按「清空」再堆一次。拖曳可以旋轉，點兩下還原。", "good");
 }
 
 watch(
@@ -108,7 +108,7 @@ function reveal() {
   heights.value = h;
   dropped.value = null;
   solved.value = true; // not saved: looking at the answer must not count as solving it after a reload
-  say("這是答案。按「清空」可以自己再堆一次。");
+  say("這是答案。按「清空」可以自己再堆一次。拖曳可以旋轉，點兩下還原。");
 }
 
 export const useBuild = () => ({

@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 import { FLOOR, MAX_HEIGHT, useBuild } from "../composables/useBuild";
 import { useGame } from "../composables/useGame";
+import { useSpin } from "../composables/useSpin";
 import { C, toScreen } from "../game/board";
 import { buildFaces } from "../game/iso";
+import { solidFaces } from "../game/solid";
+import type { Pt } from "../game/types";
 import ThreeViews from "./ThreeViews.vue";
 
 /** Isometric floor: click a tile or any face of a stack to add (or remove) a cube on it */
-const { tool } = useGame();
+const { tool, puzzle } = useGame();
 const { model, built, matches, solved, dropped, tap } = useBuild();
 
 const PAD = 0.3;
@@ -16,19 +19,22 @@ const TOP = -FLOOR / 2 - MAX_HEIGHT;
 const VIEW_BOX = `${-PAD} ${TOP - PAD} ${2 * FLOOR * C + PAD * 2} ${FLOOR / 2 - TOP + PAD * 2 + 0.4}`;
 const poly = (pts: [number, number][]) => pts.map((p) => toScreen(...p).join(",")).join(" ");
 
-const tiles: { x: number; y: number; points: string }[] = [];
+const tiles: { x: number; y: number; corners: Pt[]; points: string }[] = [];
 for (let x = 0; x < FLOOR; x++)
-  for (let y = 0; y < FLOOR; y++)
-    tiles.push({
-      x,
-      y,
-      points: poly([
-        [x, y],
-        [x + 1, y],
-        [x + 1, y + 1],
-        [x, y + 1],
-      ]),
-    });
+  for (let y = 0; y < FLOOR; y++) {
+    const corners: Pt[] = [
+      [x, y],
+      [x + 1, y],
+      [x + 1, y + 1],
+      [x, y + 1],
+    ];
+    tiles.push({ x, y, corners, points: poly(corners) });
+  }
+// where the floor's two labels stand, as points on the floor
+const LABELS: [string, number, number][] = [
+  ["前", 2.35, -0.75],
+  ["右", FLOOR + 0.75, FLOOR - 2.35],
+];
 
 const faces = computed(() =>
   buildFaces(model.value)
@@ -48,38 +54,89 @@ const faces = computed(() =>
       };
     }),
 );
+// Once solved, dragging turns the floor and what stands on it about the middle of the board
+const svg = useTemplateRef("svg");
+const { spun, goHome, reset, grab, drag, release, key, lens } = useSpin();
+watch([solved, puzzle], reset);
+// the flat floor is drawn afresh after a turn: the last cube must not fall onto it a second time
+watch(spun, () => (dropped.value = null));
+function down(ev: PointerEvent) {
+  if (!solved.value) return;
+  svg.value!.setPointerCapture(ev.pointerId);
+  grab(ev);
+}
+const turned = computed(() => {
+  if (!spun.value) return null;
+  const m = model.value;
+  const c = [FLOOR / 2, FLOOR / 2, Math.max(...m.h.flat()) / 2];
+  const { depth, xy } = lens(c, toScreen(c[0] - c[2], c[1] + c[2]), [
+    FLOOR * C,
+    (TOP + FLOOR / 2 + 0.4) / 2,
+  ]);
+  const at = (p: number[]) => xy(p).join(",");
+  return {
+    tiles: tiles.map((t) => t.corners.map(([x, y]) => at([x, y, 0])).join(" ")),
+    faces: solidFaces(m)
+      .filter((f) => depth(f.n) > 1e-6)
+      .sort((p, q) => depth(p.cell) - depth(q.cell))
+      .map((f) => ({ type: f.type, points: f.pts.map(at).join(" ") })),
+    labels: LABELS.map(([s, x, y]) => ({ s, at: xy([x, y, 0]) })),
+  };
+});
 const VIEW_LABELS = ["上", "前", "右"];
 </script>
 
 <template>
   <svg
+    ref="svg"
     :viewBox="VIEW_BOX"
     class="canvas"
     :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
-    aria-label="積木地板"
+    :aria-label="solved ? '堆好的積木：拖曳或按方向鍵旋轉，點兩下或按 Home 還原' : '積木地板'"
+    :tabindex="solved ? 0 : -1"
+    @pointerdown="down"
+    @pointermove="drag"
+    @pointerup="release"
+    @pointercancel="release"
+    @dblclick="goHome"
+    @keydown="solved && key($event)"
     @contextmenu.prevent
   >
-    <polygon
-      v-for="t in tiles"
-      :key="`${t.x},${t.y}`"
-      class="tile"
-      :points="t.points"
-      @click="tap(t.x, t.y)"
-      @contextmenu="tap(t.x, t.y, true)"
-    />
-    <polygon
-      v-for="f in faces"
-      :key="f.key"
-      class="face"
-      :class="{ drop: f.drop }"
-      :points="f.points"
-      :fill="`var(--${f.type})`"
-      @click="tap(f.x, f.y)"
-      @contextmenu="tap(f.x, f.y, true)"
-    />
-    <text :x="FLOOR * C * 0.5 - 0.35" :y="FLOOR / 4 + 0.55">前</text>
-    <text :x="FLOOR * C * 1.5 + 0.35" :y="FLOOR / 4 + 0.55">右</text>
+    <template v-if="turned">
+      <polygon v-for="(points, i) in turned.tiles" :key="i" class="tile" :points="points" />
+      <polygon
+        v-for="(f, i) in turned.faces"
+        :key="i"
+        class="face"
+        :points="f.points"
+        :fill="`var(--${f.type})`"
+      />
+      <text v-for="l in turned.labels" :key="l.s" :x="l.at[0]" :y="l.at[1]">{{ l.s }}</text>
+    </template>
+    <template v-else>
+      <polygon
+        v-for="t in tiles"
+        :key="`${t.x},${t.y}`"
+        class="tile"
+        :points="t.points"
+        @click="tap(t.x, t.y)"
+        @contextmenu="tap(t.x, t.y, true)"
+      />
+      <polygon
+        v-for="f in faces"
+        :key="f.key"
+        class="face"
+        :class="{ drop: f.drop }"
+        :points="f.points"
+        :fill="`var(--${f.type})`"
+        @click="tap(f.x, f.y)"
+        @contextmenu="tap(f.x, f.y, true)"
+      />
+      <text v-for="[s, x, y] in LABELS" :key="s" :x="toScreen(x, y)[0]" :y="toScreen(x, y)[1]">
+        {{ s }}
+      </text>
+    </template>
   </svg>
   <div class="mine">
     <h2>
@@ -119,9 +176,12 @@ svg {
 .erase .face {
   cursor: cell;
 }
+svg.locked {
+  touch-action: none;
+}
 .locked .tile,
 .locked .face {
-  cursor: default;
+  cursor: grab;
 }
 .locked .tile:hover {
   fill: var(--fill);
