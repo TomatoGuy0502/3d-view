@@ -13,21 +13,25 @@ const PLAYS = [
 ] as const;
 
 /* Level overview: the levels of this play and difficulty, solved ones ticked. Levels never
-   run out, so it shows whole rows up to a little past the furthest one reached. */
+   run out, so it shows whole rows up to a little past the furthest one reached, and a button
+   under them brings more. */
 const PER_ROW = 6;
 const dialog = useTemplateRef("dialog");
 const levels = ref<{ n: number; done: boolean }[]>([]);
+let solved: Record<string, 1> = {};
+/** show `rows` more rows of levels */
+function more(rows: number) {
+  for (let n = levels.value.length + 1, end = n + rows * PER_ROW; n < end; n++)
+    levels.value.push({ n, done: !!solved[slot(n)] });
+}
 function openLevels() {
-  const solved = loadSave().done ?? {};
+  solved = loadSave().done ?? {};
   const prefix = slot(0).slice(0, -1);
   let top = level.value;
   for (const k in solved)
     if (k.startsWith(prefix)) top = Math.max(top, Number(k.slice(prefix.length)));
-  const count = Math.max(4, Math.ceil((top + 1) / PER_ROW) + 1) * PER_ROW;
-  levels.value = Array.from({ length: count }, (_, i) => ({
-    n: i + 1,
-    done: !!solved[slot(i + 1)],
-  }));
+  levels.value = [];
+  more(Math.max(4, Math.ceil((top + 1) / PER_ROW) + 1));
   dialog.value!.showModal();
 }
 function pick(n: number) {
@@ -117,6 +121,7 @@ function pick(n: number) {
             </button>
           </li>
         </ol>
+        <button class="more" @click="more(4)">更多題目 ▾</button>
       </div>
     </dialog>
   </header>
@@ -175,13 +180,19 @@ dialog {
   border-radius: var(--radius);
   background: var(--sheet);
   color: var(--ink);
-  max-height: 80dvh;
 }
 dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
 }
 .levels {
   padding: 16px;
+  max-height: 80dvh;
+  display: flex;
+  flex-direction: column;
+}
+.more {
+  margin-top: 10px;
+  color: var(--muted);
 }
 .levels h2 {
   margin: 0 0 12px;
@@ -192,7 +203,9 @@ dialog::backdrop {
 ol {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* the grid scrolls once there are many rows; the padding keeps the current level's ring unclipped */
+  padding: 3px;
+  overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(6, 48px);
   gap: 6px;
