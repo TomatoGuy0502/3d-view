@@ -1,13 +1,16 @@
-import type { Mode } from "./types";
+import type { Mode, Play } from "./types";
 
 export interface Save {
+  play?: Play;
   mode?: Mode;
   /** current level per mode */
   lv?: Partial<Record<Mode, number>>;
-  /** solved slots, keyed "mode:level" */
+  /** solved slots, keyed "mode:level" for draw play, "play:mode:level" otherwise */
   done?: Record<string, 1>;
-  /** drawing per slot */
+  /** drawn lines per slot (draw and reverse play) */
   draw?: Record<string, string[]>;
+  /** stacked heights per slot (build play) */
+  build?: Record<string, number[][]>;
 }
 
 const KEY = "iso-puzzle-2";

@@ -1,6 +1,8 @@
 /** '' = no wedge, 'R' = slopes down to the right, 'F' = slopes down to the front */
 export type Slope = "" | "R" | "F";
 export type Mode = "cube" | "slope";
+/** draw: views → isometric drawing; reverse: solid → three views; build: views → stacked cubes */
+export type Play = "draw" | "reverse" | "build";
 
 /** Column (x,y) has h cubes plus an optional wedge on top. x: left→right, y: front→back. */
 export interface Model {
@@ -31,6 +33,8 @@ export interface Face {
   pts: Pt[];
   id: string;
   type: FaceType;
+  /** the column this face belongs to */
+  col: Pt;
   /** paint order */
   d: number;
   /** depth plane: depth = A·a + B·b + K */

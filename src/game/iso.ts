@@ -17,7 +17,17 @@ export function buildFaces(m: Model): Face[] {
     const det = (a2 - a1) * (b3 - b1) - (a3 - a1) * (b2 - b1);
     const A = ((dep[1] - dep[0]) * (b3 - b1) - (dep[2] - dep[0]) * (b2 - b1)) / det;
     const B = ((a2 - a1) * (dep[2] - dep[0]) - (a3 - a1) * (dep[1] - dep[0])) / det;
-    F.push({ pts, id, type, d: x - y + z, A, B, K: dep[0] - A * a1 - B * b1, sgn: Math.sign(det) });
+    F.push({
+      pts,
+      id,
+      type,
+      col: [x, y],
+      d: x - y + z,
+      A,
+      B,
+      K: dep[0] - A * a1 - B * b1,
+      sgn: Math.sign(det),
+    });
   };
   for (let x = 0; x < m.W; x++)
     for (let y = 0; y < m.D; y++) {

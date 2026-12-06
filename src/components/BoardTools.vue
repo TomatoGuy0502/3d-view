@@ -1,19 +1,30 @@
 <script setup lang="ts">
-import { usePuzzle } from "../composables/usePuzzle";
+import { computed } from "vue";
+import { useBuild } from "../composables/useBuild";
+import { useDrawing } from "../composables/useDrawing";
+import { useGame } from "../composables/useGame";
+import { useReverse } from "../composables/useReverse";
 
-const { tool, message, undo, clear, hint, reveal, check } = usePuzzle();
+/** One toolbar for whichever play is active: every play offers the same five actions */
+const { play, tool, message } = useGame();
+const sheets = { draw: useDrawing(), reverse: useReverse(), build: useBuild() };
+const sheet = computed(() => sheets[play.value]);
 </script>
 
 <template>
   <div class="tools">
-    <button :aria-pressed="tool === 'draw'" @click="tool = 'draw'">畫線</button>
-    <button :aria-pressed="tool === 'erase'" @click="tool = 'erase'">橡皮擦</button>
-    <button @click="undo">復原</button>
-    <button @click="clear">清空</button>
+    <button :aria-pressed="tool === 'draw'" @click="tool = 'draw'">
+      {{ play === "build" ? "放積木" : "畫線" }}
+    </button>
+    <button :aria-pressed="tool === 'erase'" @click="tool = 'erase'">
+      {{ play === "build" ? "拿掉" : "橡皮擦" }}
+    </button>
+    <button @click="sheet.undo()">復原</button>
+    <button @click="sheet.clear()">清空</button>
     <span class="spacer"></span>
-    <button @click="hint">提示</button>
-    <button @click="reveal">看答案</button>
-    <button class="primary" @click="check">對答案</button>
+    <button @click="sheet.hint()">提示</button>
+    <button @click="sheet.reveal()">看答案</button>
+    <button class="primary" @click="sheet.check()">對答案</button>
   </div>
   <div class="msg" :class="message.kind" aria-live="polite">{{ message.text }}</div>
 </template>

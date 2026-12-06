@@ -15,8 +15,11 @@ function rng32(a: number): () => number {
   };
 }
 
-/** Deterministic puzzle for a level; prefers shapes whose three views have a unique answer. */
-export function generate(mode: Mode, level: number): Model {
+/**
+ * Deterministic puzzle for a level; prefers shapes whose three views have a unique answer.
+ * `accept` adds a requirement; levels whose usual puzzle already passes it stay the same.
+ */
+export function generate(mode: Mode, level: number, accept?: (m: Model) => boolean): Model {
   const slope = mode === "slope";
   const r = rng32(level * 7919 + (slope ? 90001 : 13));
   const ri = (n: number) => Math.floor(r() * n);
@@ -71,6 +74,7 @@ export function generate(mode: Mode, level: number): Model {
       }
     } else if (new Set(m.h.flat()).size < 2) continue;
     if (!tight(m) || maxTh(m) < 2 || !connected(m)) continue;
+    if (accept && !accept(m)) continue;
     const iso = isoSolve(m);
     if (!iso) continue;
     // slope puzzles must actually show a slanted line

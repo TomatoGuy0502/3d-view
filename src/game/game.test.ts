@@ -3,9 +3,10 @@ import { centred, diff } from "./board";
 import { generate } from "./generate";
 import { isoSolve } from "./iso";
 import { shiftKey, unitsBetween } from "./lattice";
-import { blank } from "./model";
+import { blank, topsVisible, trim } from "./model";
 import { countSolutions } from "./solver";
-import { gridEdges, views } from "./views";
+import { viewSolution, viewUnits } from "./viewDrawing";
+import { gridEdges, views, viewSig } from "./views";
 
 test("a single cube draws as a hexagon with three inner edges", () => {
   const m = blank(1, 1);
@@ -45,4 +46,50 @@ test("lines only follow the five lattice directions", () => {
   expect(unitsBetween([0, 0], [3, 0])).toHaveLength(3);
   expect(unitsBetween([0, 0], [-2, 4])).toHaveLength(2);
   expect(unitsBetween([0, 0], [1, 1])).toBeNull();
+});
+
+test("reverse play: drawing every outline and step line reproduces the views", () => {
+  const m = blank(2, 1);
+  m.h[0][0] = 2;
+  m.s[1][0] = "R";
+  const sol = viewSolution(views(m));
+  const mine = new Set([
+    // top 2×1: outline + the line between cube and wedge
+    ...viewUnits("top", [0, 0], [2, 0], true)!,
+    ...viewUnits("top", [0, 1], [2, 1], true)!,
+    ...["0", "1", "2"].flatMap((x) => viewUnits("top", [+x, 0], [+x, 1], true)!),
+    // front 2×2: the cube's upper half, then the wedge's diagonal
+    ...viewUnits("front", [0, 0], [2, 0], true)!,
+    ...viewUnits("front", [0, 0], [0, 2], true)!,
+    ...viewUnits("front", [0, 2], [1, 2], true)!,
+    ...viewUnits("front", [1, 2], [1, 1], true)!, // cube and wedge share the front plane below
+    ...viewUnits("front", [1, 1], [2, 0], true)!,
+    // side 1×2: outline + the wedge's upper edge
+    ...viewUnits("side", [0, 0], [0, 2], true)!,
+    ...viewUnits("side", [1, 0], [1, 2], true)!,
+    ...["0", "1", "2"].flatMap((y) => viewUnits("side", [0, +y], [1, +y], true)!),
+  ]);
+  expect(mine).toEqual(sol);
+  expect(viewUnits("front", [0, 0], [1, 1], false)).toBeNull();
+  expect(viewUnits("front", [0, 0], [2, 1], true)).toBeNull();
+});
+
+test("reverse play puzzles never hide a column", () => {
+  const hidden = blank(2, 2);
+  hidden.h = [
+    [1, 1], // back-left column sits behind the tall front-right one
+    [3, 1],
+  ];
+  expect(topsVisible(hidden)).toBe(false);
+  for (const mode of ["cube", "slope"] as const)
+    for (let level = 1; level <= 6; level++)
+      expect(topsVisible(generate(mode, level, topsVisible))).toBe(true);
+});
+
+test("build play: a shape counts wherever it stands on the floor", () => {
+  const m = generate("cube", 4);
+  const floor = blank(4, 4);
+  m.h.forEach((col, x) => col.forEach((h, y) => (floor.h[x + 4 - m.W][y + 4 - m.D] = h)));
+  expect(viewSig(views(trim(floor)!))).toBe(viewSig(views(m)));
+  expect(trim(blank(4, 4))).toBeNull();
 });

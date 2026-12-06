@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from "vue";
-import { usePuzzle } from "../composables/usePuzzle";
+import { svgPoint } from "../composables/svgPoint";
+import { useDrawing } from "../composables/useDrawing";
+import { useGame } from "../composables/useGame";
 import { C, KX, MY, nearestDot, toScreen } from "../game/board";
 import { segEnds, unitsBetween } from "../game/lattice";
 import type { Pt } from "../game/types";
 
-const { sol, mine, tool, solved, marks, beginStroke, endStroke, drawLine, eraseAt } = usePuzzle();
+const { sol, tool } = useGame();
+const { mine, solved, marks, beginStroke, endStroke, drawLine, eraseAt } = useDrawing();
 
 const PAD = 0.5;
 const VIEW_BOX = `${-PAD} ${-PAD} ${KX * C + PAD * 2} ${MY / 2 + PAD * 2}`;
@@ -49,14 +52,9 @@ const dragLine = computed(() => {
   return { x1, y1, x2, y2, ok: d.ok, moved: !!d.to };
 });
 
-function svgPoint(ev: PointerEvent): Pt {
-  const el = svg.value!;
-  const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(el.getScreenCTM()!.inverse());
-  return [p.x, p.y];
-}
 function down(ev: PointerEvent) {
   svg.value!.setPointerCapture(ev.pointerId);
-  const [x, y] = svgPoint(ev);
+  const [x, y] = svgPoint(svg.value!, ev);
   beginStroke();
   if (tool.value === "erase") {
     erasing.value = true;
@@ -64,7 +62,7 @@ function down(ev: PointerEvent) {
   } else drag.value = { from: nearestDot(x, y), to: null, ok: false };
 }
 function move(ev: PointerEvent) {
-  const [x, y] = svgPoint(ev);
+  const [x, y] = svgPoint(svg.value!, ev);
   if (erasing.value) return eraseAt(x, y);
   const d = drag.value;
   if (!d) return;

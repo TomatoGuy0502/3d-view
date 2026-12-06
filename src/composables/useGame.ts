@@ -1,0 +1,81 @@
+import { ref, shallowRef } from "vue";
+import { generate } from "../game/generate";
+import { isoSolve } from "../game/iso";
+import { topsVisible } from "../game/model";
+import { loadSave, updateSave } from "../game/storage";
+import type { IsoSolution, Mode, Model, Play } from "../game/types";
+
+export type Tool = "draw" | "erase";
+export type MessageKind = "" | "good" | "bad";
+
+const INTRO: Record<Play, string> = {
+  draw: "在兩個點之間拖曳畫線。畫在畫板哪個位置都可以。",
+  reverse: "看左邊的立體圖，在三個格子裡拖曳，畫出上、前、右視圖的線。",
+  build: "點地板或積木往上疊，堆出符合三視圖的形狀。",
+};
+const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
+
+// One game per page: state lives at module level so every component shares it.
+// What is common to all three plays is here; each play keeps its own answer sheet.
+export const play = ref<Play>("draw");
+export const mode = ref<Mode>("cube");
+export const level = ref(1);
+/** replaced on every load, so plays watch it to reset their sheet */
+export const puzzle = shallowRef<Model>(undefined!);
+export const sol = shallowRef<IsoSolution>(undefined!);
+export const tool = ref<Tool>("draw");
+export const done = ref(false);
+export const message = ref<{ text: string; kind: MessageKind }>({ text: "", kind: "" });
+
+/** save key of the current puzzle; draw play keeps the POC's "mode:level" */
+export const slot = () =>
+  (play.value === "draw" ? "" : play.value + ":") + mode.value + ":" + level.value;
+const savedLevel = (md: Mode) => loadSave().lv?.[md] ?? 1;
+
+export function say(text: string, kind: MessageKind = "") {
+  message.value = { text, kind };
+}
+export function markDone() {
+  done.value = true;
+  updateSave((s) => ((s.done ??= {})[slot()] = 1));
+}
+
+function load(pl: Play, md: Mode, n: number) {
+  play.value = pl;
+  mode.value = pl === "build" ? "cube" : md; // build play only stacks cubes
+  level.value = Math.max(1, n);
+  // a picture must show every column's top, or the views could not be worked out from it
+  puzzle.value = generate(mode.value, level.value, pl === "reverse" ? topsVisible : undefined);
+  sol.value = isoSolve(puzzle.value)!; // generate only returns shapes isoSolve can draw
+  done.value = !!loadSave().done?.[slot()];
+  tool.value = "draw";
+  updateSave((s) => {
+    s.play = pl;
+    s.mode = mode.value;
+    (s.lv ??= {})[mode.value] = level.value;
+  });
+  say(INTRO[pl]);
+}
+
+{
+  const s = loadSave();
+  const md = s.mode === "slope" ? "slope" : "cube";
+  load(PLAYS.find((p) => p === s.play) ?? "draw", md, savedLevel(md));
+}
+
+export function useGame() {
+  return {
+    play,
+    mode,
+    level,
+    puzzle,
+    sol,
+    tool,
+    done,
+    message,
+    setPlay: (pl: Play) => load(pl, mode.value, savedLevel(mode.value)),
+    setMode: (md: Mode) => load(play.value, md, savedLevel(md)),
+    prevLevel: () => load(play.value, mode.value, level.value - 1),
+    nextLevel: () => load(play.value, mode.value, level.value + 1),
+  };
+}

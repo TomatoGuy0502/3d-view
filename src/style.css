@@ -77,3 +77,9 @@ button.primary {
   color: var(--accent-ink);
   font-weight: 500;
 }
+.rules {
+  margin: 10px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
