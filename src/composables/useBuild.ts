@@ -13,7 +13,7 @@ const empty = () => blank(FLOOR, FLOOR).h;
 const NO_SLOPES = blank(FLOOR, FLOOR).s;
 const heights = ref(empty());
 let history: number[][][] = [];
-/** true once correct or revealed: the floor takes no input until cleared */
+/** true once correct: the floor takes no input until cleared */
 const solved = ref(false);
 /** the cube that was just put down, so the board can animate it */
 const dropped = ref<{ x: number; y: number; z: number } | null>(null);
@@ -33,14 +33,21 @@ const matches = computed(() => {
   return want.map((s, i) => s === got[i]);
 });
 
-/** the first puzzle shows how it is done: the cubes each tile still needs */
+/** the answer was asked for: it stays on the floor, as numbers, until the puzzle changes or is cleared */
+const shown = ref(false);
+/**
+ * The cubes each tile still needs: on the first puzzle, which shows how it is done, and once the
+ * answer is shown. A shown answer also counts the cubes to take off, as negative numbers.
+ * shortcut: the answer always stands in the floor's front left corner, so a correct stack built
+ * elsewhere is counted as wrong; line the answer up with the stack if that confuses players.
+ */
 const guide = computed(() => {
   const out: { x: number; y: number; need: number }[] = [];
-  if (level.value !== 1 || solved.value) return out;
-  puzzle.value.h.forEach((col, x) =>
-    col.forEach((want, y) => {
-      const need = want - heights.value[x][y];
-      if (need > 0) out.push({ x, y, need });
+  if ((level.value !== 1 && !shown.value) || solved.value) return out;
+  heights.value.forEach((col, x) =>
+    col.forEach((have, y) => {
+      const need = (puzzle.value.h[x]?.[y] ?? 0) - have;
+      if (need > 0 || (shown.value && need < 0)) out.push({ x, y, need });
     }),
   );
   return out;
@@ -68,6 +75,7 @@ watch(
     if (play.value !== "build") return;
     heights.value = loadSave().build?.[slot()] ?? empty();
     history = [];
+    shown.value = false;
     dropped.value = null;
     settle(false);
   },
@@ -103,6 +111,7 @@ function clear() {
   if (!built.value) return;
   pushHistory();
   heights.value = empty();
+  shown.value = false;
   solved.value = false;
   save();
   say("已清空。按「復原」可以拿回來。");
@@ -114,14 +123,11 @@ function hint() {
   const bad = names.filter((_, i) => !matches.value[i]);
   say(`還不一樣：${bad.join("、")}。` + (ok.length ? `已經對了：${ok.join("、")}。` : ""), "bad");
 }
+/** shows the answer on the floor without touching the stacks; building it is still up to the player */
 function reveal() {
-  pushHistory();
-  const h = empty();
-  puzzle.value.h.forEach((col, x) => col.forEach((v, y) => (h[x][y] = v)));
-  heights.value = h;
-  dropped.value = null;
-  solved.value = true; // not saved: looking at the answer must not count as solving it after a reload
-  say("這是答案。按「清空」可以自己再堆一次。拖曳可以旋轉，點兩下還原。");
+  if (solved.value) return;
+  shown.value = true;
+  say("亮起來的格子上寫著還要疊幾塊，紅色負數是要拿掉幾塊。照著堆完就過關。");
 }
 
 export const useBuild = () => ({

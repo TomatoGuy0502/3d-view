@@ -147,7 +147,14 @@ const VIEW_LABELS = ["上", "前", "右"];
       <text v-for="[s, x, y] in LABELS" :key="s" :x="toScreen(x, y)[0]" :y="toScreen(x, y)[1]">
         {{ s }}
       </text>
-      <text v-for="g in wanted" :key="`${g.x},${g.y}`" class="need" :x="g.tx" :y="g.ty">
+      <text
+        v-for="g in wanted"
+        :key="`${g.x},${g.y}`"
+        class="need"
+        :class="{ over: g.need < 0 }"
+        :x="g.tx"
+        :y="g.ty"
+      >
         {{ g.need }}
       </text>
     </template>
@@ -196,6 +203,9 @@ svg {
   fill: var(--accent);
   dominant-baseline: central;
   pointer-events: none;
+}
+.need.over {
+  fill: var(--bad);
 }
 .erase .tile,
 .erase .face {

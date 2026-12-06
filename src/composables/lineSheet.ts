@@ -18,7 +18,7 @@ interface Rules {
   diff(mine: Set<string>): { extra: Set<string>; missing: string[]; shift?: Pt };
   /** the answer as it should be drawn */
   answer(): { keys: string[]; shift?: Pt };
-  /** added to the messages of a solved or revealed sheet */
+  /** added to the message of a solved sheet */
   note?: string;
   /** a tracing puzzle: the whole answer stays on the sheet as dashed lines to draw over */
   trace?(): boolean;
@@ -45,9 +45,21 @@ export function createLineSheet(name: Play, rules: Rules) {
   function save() {
     updateSave((s) => ((s.draw ??= {})[slot()] = [...mine.value]));
   }
-  /** what is left to trace, on a tracing puzzle */
+  /** the answer was asked for: it stays on the sheet, as marks, until the puzzle changes or is cleared */
+  let shown = false;
+  /** the whole answer against what is drawn: every missing piece dashed, every wrong one flagged */
+  function answer(): Marks {
+    if (!mine.value.size) return { ghost: rules.answer().keys };
+    const d = rules.diff(mine.value);
+    return { extra: d.extra, ghost: d.missing };
+  }
+  /** what stays on the sheet while drawing: the shown answer, or what is left to trace */
   const guide = (): Marks | null =>
-    rules.trace?.() ? { ghost: rules.answer().keys.filter((k) => !mine.value.has(k)) } : null;
+    shown
+      ? answer()
+      : rules.trace?.()
+        ? { ghost: rules.answer().keys.filter((k) => !mine.value.has(k)) }
+        : null;
   function touched() {
     marks.value = guide();
     solved.value = false;
@@ -70,6 +82,7 @@ export function createLineSheet(name: Play, rules: Rules) {
       if (play.value !== name) return;
       mine.value = new Set(loadSave().draw?.[slot()] ?? []);
       history = [];
+      shown = false;
       touched();
       settle(false);
     },
@@ -79,7 +92,7 @@ export function createLineSheet(name: Play, rules: Rules) {
   return {
     mine,
     marks,
-    /** true once correct or revealed: the board takes no input until cleared */
+    /** true once correct: the board takes no input until cleared */
     solved,
     /** call on pointer down: a new stroke invalidates old feedback and gets one undo step */
     beginStroke() {
@@ -112,6 +125,7 @@ export function createLineSheet(name: Play, rules: Rules) {
       if (!mine.value.size) return;
       pushHistory();
       mine.value = new Set();
+      shown = false;
       touched();
       save();
       say("已清空。按「復原」可以拿回來。");
@@ -127,14 +141,12 @@ export function createLineSheet(name: Play, rules: Rules) {
         `紅色是多畫的 ${d.extra.size} 段；綠色虛線是缺的其中一段（共缺 ${d.missing.length} 段）。`,
       );
     },
+    /** shows the answer over the drawing without changing it; drawing it is still up to the player */
     reveal() {
-      pushHistory();
-      const a = rules.answer();
-      mine.value = new Set(a.keys);
-      solved.value = true;
-      marks.value = { shift: a.shift };
-      // not saved: looking at the answer must not count as solving it after a reload
-      say("這是答案。按「清空」可以自己再畫一次。" + (rules.note ?? ""));
+      if (solved.value) return;
+      shown = true;
+      marks.value = answer();
+      say("綠色虛線是答案，紅色是多畫的。照著畫完就過關。");
     },
   };
 }
