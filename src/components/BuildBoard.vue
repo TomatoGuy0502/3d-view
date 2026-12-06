@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, X } from "@lucide/vue";
 import { computed, useTemplateRef, watch } from "vue";
 import { FLOOR, MAX_HEIGHT, useBuild } from "../composables/useBuild";
 import { useGame } from "../composables/useGame";
@@ -164,7 +165,7 @@ const VIEW_LABELS = ["上", "前", "右"];
       你堆出來的三視圖
       <template v-if="built">
         <span v-for="(ok, i) in matches" :key="i" :class="ok ? 'good' : 'bad'">
-          {{ VIEW_LABELS[i] }}{{ ok ? "✓" : "✗" }}
+          {{ VIEW_LABELS[i] }}<component :is="ok ? Check : X" :size="13" />
         </span>
       </template>
     </h2>

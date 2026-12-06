@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Box, Eraser, Eye, Lightbulb, Pencil, RotateCcw, Undo2 } from "@lucide/vue";
 import { computed } from "vue";
 import { useBuild } from "../composables/useBuild";
 import { useDrawing } from "../composables/useDrawing";
@@ -15,22 +16,28 @@ const locked = computed(() => sheet.value.solved.value);
 
 <template>
   <div class="tools">
-    <button :aria-pressed="tool === 'draw'" :disabled="locked" @click="tool = 'draw'">
-      {{ play === "build" ? "放積木" : "畫線" }}
+    <!-- the four on the left are icons alone on a phone; their labels stay for screen readers -->
+    <button class="icon" :aria-pressed="tool === 'draw'" :disabled="locked" @click="tool = 'draw'">
+      <component :is="play === 'build' ? Box : Pencil" :size="16" />
+      <span>{{ play === "build" ? "放積木" : "畫線" }}</span>
     </button>
     <button
+      class="icon"
       :aria-pressed="tool === 'erase'"
       :disabled="locked"
       title="按滑鼠右鍵也可以擦掉"
       @click="tool = 'erase'"
     >
-      {{ play === "build" ? "拿掉" : "橡皮擦" }}
+      <Eraser :size="16" />
+      <span>{{ play === "build" ? "拿掉" : "橡皮擦" }}</span>
     </button>
-    <button :disabled="locked" @click="sheet.undo()">復原</button>
-    <button @click="sheet.clear()">清空</button>
+    <button class="icon" :disabled="locked" @click="sheet.undo()">
+      <Undo2 :size="16" /><span>復原</span>
+    </button>
+    <button class="icon" @click="sheet.clear()"><RotateCcw :size="16" /><span>清空</span></button>
     <span class="spacer"></span>
-    <button :disabled="locked" @click="sheet.hint()">提示</button>
-    <button :disabled="locked" @click="sheet.reveal()">看答案</button>
+    <button :disabled="locked" @click="sheet.hint()"><Lightbulb :size="16" />提示</button>
+    <button :disabled="locked" @click="sheet.reveal()"><Eye :size="16" />看答案</button>
   </div>
   <div class="msg" :class="message.kind" aria-live="polite">{{ message.text }}</div>
 </template>
@@ -69,10 +76,38 @@ const locked = computed(() => sheet.value.solved.value);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+/* six buttons with icons fit the panel's one row only with a little less padding */
+@media (min-width: 721px) {
+  .tools button {
+    padding-inline: 10px;
+  }
+}
 @media (max-width: 720px) {
   .tools {
     gap: 5px;
     margin-top: 8px;
+  }
+  /* six buttons must fit one row of a phone: the four tools show their icon only (the label
+     is hidden from sight, not from screen readers), the two helps their label only */
+  .tools svg {
+    display: none;
+  }
+  .icon svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  .icon span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .icon {
+    position: relative;
+    min-width: 40px;
   }
   .msg {
     margin-top: 8px;

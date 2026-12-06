@@ -1,4 +1,14 @@
 <script setup lang="ts">
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Contrast,
+  Link,
+  Moon,
+  Sun,
+} from "@lucide/vue";
 import { ref, useTemplateRef } from "vue";
 import { say, slot, useGame } from "../composables/useGame";
 import { loadSave, type Solved } from "../game/storage";
@@ -12,7 +22,7 @@ const PLAYS = [
   ["build", "堆積木"],
 ] as const;
 /** how a solved puzzle is marked: alone, or with the answer shown */
-const MARK = { 1: "✓", 2: "◐" } as const;
+const MARK = { 1: Check, 2: Contrast } as const;
 const MARK_NAME = { 1: "已過關", 2: "看答案後完成" } as const;
 
 /* Level overview: the levels of this play and difficulty, solved ones ticked. Levels never
@@ -84,7 +94,9 @@ function pick(n: number) {
         </button>
       </div>
       <div class="level">
-        <button aria-label="上一題" :disabled="level <= 1" @click="prevLevel">◀</button>
+        <button aria-label="上一題" :disabled="level <= 1" @click="prevLevel">
+          <ChevronLeft :size="18" />
+        </button>
         <button
           class="pick"
           :class="{ done: done === 1, helped: done === 2 }"
@@ -92,9 +104,9 @@ function pick(n: number) {
           aria-haspopup="dialog"
           @click="openLevels"
         >
-          第 {{ level }} 題{{ done ? " " + MARK[done] : "" }}
+          第 {{ level }} 題<component :is="MARK[done]" v-if="done" :size="15" />
         </button>
-        <button aria-label="下一題" @click="nextLevel">▶</button>
+        <button aria-label="下一題" @click="nextLevel"><ChevronRight :size="18" /></button>
       </div>
       <button
         class="theme"
@@ -102,23 +114,8 @@ function pick(n: number) {
         :title="dark ? '淺色主題' : '深色主題'"
         @click="toggleTheme"
       >
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <!-- sun in dark mode (what you switch to), moon in light mode -->
-          <g v-if="dark" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <circle cx="12" cy="12" r="4" />
-            <path
-              d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
-            />
-          </g>
-          <path
-            v-else
-            d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <!-- what you switch to: sun in dark mode, moon in light mode -->
+        <component :is="dark ? Sun : Moon" :size="18" />
       </button>
     </div>
     <!-- a click on the backdrop lands on the dialog itself -->
@@ -129,8 +126,8 @@ function pick(n: number) {
         </h2>
         <!-- progress, and the key to the two marks -->
         <p class="tally">
-          <span class="done">{{ MARK[1] }} 自己解出 {{ tally[1] }} 題</span>
-          <span class="helped">{{ MARK[2] }} 看答案後完成 {{ tally[2] }} 題</span>
+          <span class="done"><Check :size="14" />自己解出 {{ tally[1] }} 題</span>
+          <span class="helped"><Contrast :size="14" />看答案後完成 {{ tally[2] }} 題</span>
         </p>
         <ol>
           <li v-for="l in levels" :key="l.n">
@@ -140,12 +137,14 @@ function pick(n: number) {
               :aria-label="`第 ${l.n} 題${l.done ? '，' + MARK_NAME[l.done] : ''}`"
               @click="pick(l.n)"
             >
-              {{ l.n }}<span v-if="l.done" aria-hidden="true">{{ MARK[l.done] }}</span>
+              {{ l.n }}<component :is="MARK[l.done]" v-if="l.done" class="mark" :size="11" />
             </button>
           </li>
         </ol>
-        <button class="more" @click="more(4)">更多題目 ▾</button>
-        <button class="more" @click="copyLink">複製第 {{ level }} 題的連結</button>
+        <button class="more" @click="more(4)">更多題目<ChevronDown :size="16" /></button>
+        <button class="more" @click="copyLink">
+          <Link :size="16" />複製第 {{ level }} 題的連結
+        </button>
       </div>
     </dialog>
   </header>
@@ -227,6 +226,11 @@ dialog::backdrop {
   gap: 16px;
   font-size: 13px;
 }
+.tally span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .levels h2 {
   margin: 0 0 6px;
   font-size: 14px;
@@ -255,11 +259,10 @@ ol button[aria-current] {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-ol span {
+.mark {
   position: absolute;
-  top: 2px;
-  right: 5px;
-  font-size: 10px;
+  top: 4px;
+  right: 4px;
 }
 .theme {
   display: grid;
