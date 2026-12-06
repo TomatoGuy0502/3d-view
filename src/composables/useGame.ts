@@ -32,8 +32,8 @@ export const message = ref<{ text: string; kind: MessageKind }>({ text: "", kind
  * save key of the current puzzle; draw play keeps the POC's "mode:level".
  * The other plays use "@" since their puzzles changed: saves under the old "play:" keys are ignored.
  */
-export const slot = () =>
-  (play.value === "draw" ? "" : play.value + "@") + mode.value + ":" + level.value;
+export const slot = (n = level.value) =>
+  (play.value === "draw" ? "" : play.value + "@") + mode.value + ":" + n;
 const savedLevel = (md: Mode) => loadSave().lv?.[md] ?? 1;
 
 export function say(text: string, kind: MessageKind = "") {
@@ -82,6 +82,7 @@ export function useGame() {
     message,
     setPlay: (pl: Play) => load(pl, mode.value, savedLevel(mode.value)),
     setMode: (md: Mode) => load(play.value, md, savedLevel(md)),
+    setLevel: (n: number) => load(play.value, mode.value, n),
     prevLevel: () => load(play.value, mode.value, level.value - 1),
     nextLevel: () => load(play.value, mode.value, level.value + 1),
   };

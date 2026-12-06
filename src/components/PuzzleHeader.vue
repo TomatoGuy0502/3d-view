@@ -1,14 +1,39 @@
 <script setup lang="ts">
-import { useGame } from "../composables/useGame";
+import { ref, useTemplateRef } from "vue";
+import { slot, useGame } from "../composables/useGame";
+import { loadSave } from "../game/storage";
 import { dark, toggleTheme } from "../composables/useTheme";
 
 /** The top bar: what to play (play + difficulty), which level, and the theme */
-const { play, mode, level, done, setPlay, setMode, prevLevel, nextLevel } = useGame();
+const { play, mode, level, done, setPlay, setMode, setLevel, prevLevel, nextLevel } = useGame();
 const PLAYS = [
   ["draw", "畫立體圖"],
   ["reverse", "畫三視圖"],
   ["build", "堆積木"],
 ] as const;
+
+/* Level overview: the levels of this play and difficulty, solved ones ticked. Levels never
+   run out, so it shows whole rows up to a little past the furthest one reached. */
+const PER_ROW = 6;
+const dialog = useTemplateRef("dialog");
+const levels = ref<{ n: number; done: boolean }[]>([]);
+function openLevels() {
+  const solved = loadSave().done ?? {};
+  const prefix = slot(0).slice(0, -1);
+  let top = level.value;
+  for (const k in solved)
+    if (k.startsWith(prefix)) top = Math.max(top, Number(k.slice(prefix.length)));
+  const count = Math.max(4, Math.ceil((top + 1) / PER_ROW) + 1) * PER_ROW;
+  levels.value = Array.from({ length: count }, (_, i) => ({
+    n: i + 1,
+    done: !!solved[slot(i + 1)],
+  }));
+  dialog.value!.showModal();
+}
+function pick(n: number) {
+  dialog.value!.close();
+  setLevel(n);
+}
 </script>
 
 <template>
@@ -38,7 +63,15 @@ const PLAYS = [
       </div>
       <div class="level">
         <button aria-label="上一題" :disabled="level <= 1" @click="prevLevel">◀</button>
-        <b :class="{ done }">第 {{ level }} 題{{ done ? " ✓" : "" }}</b>
+        <button
+          class="pick"
+          :class="{ done }"
+          title="選關"
+          aria-haspopup="dialog"
+          @click="openLevels"
+        >
+          第 {{ level }} 題{{ done ? " ✓" : "" }}
+        </button>
         <button aria-label="下一題" @click="nextLevel">▶</button>
       </div>
       <button
@@ -66,6 +99,26 @@ const PLAYS = [
         </svg>
       </button>
     </div>
+    <!-- a click on the backdrop lands on the dialog itself -->
+    <dialog ref="dialog" aria-label="選關" @click.self="dialog!.close()">
+      <div class="levels">
+        <h2>
+          {{ PLAYS.find((p) => p[0] === play)![1] }} · {{ mode === "cube" ? "方塊" : "斜坡" }}
+        </h2>
+        <ol>
+          <li v-for="l in levels" :key="l.n">
+            <button
+              :class="{ done: l.done }"
+              :aria-current="l.n === level || undefined"
+              :aria-label="`第 ${l.n} 題${l.done ? '，已過關' : ''}`"
+              @click="pick(l.n)"
+            >
+              {{ l.n }}<span v-if="l.done" aria-hidden="true">✓</span>
+            </button>
+          </li>
+        </ol>
+      </div>
+    </dialog>
   </header>
 </template>
 
@@ -109,13 +162,58 @@ h1 span {
   margin-left: auto;
   font-family: var(--font-mono);
 }
-.level b {
+.pick {
   min-width: 92px;
-  text-align: center;
-  font-weight: 500;
+  font-family: inherit;
 }
-.level b.done {
+.done {
   color: var(--good);
+}
+dialog {
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  max-height: 80dvh;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.levels {
+  padding: 16px;
+}
+.levels h2 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 48px);
+  gap: 6px;
+  font-family: var(--font-mono);
+}
+ol button {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  font-family: inherit;
+}
+ol button[aria-current] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+ol span {
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  font-size: 10px;
 }
 .theme {
   display: grid;
@@ -135,8 +233,11 @@ h1 span {
     order: 1;
     gap: 4px;
   }
-  .level b {
+  .pick {
     min-width: 72px;
+  }
+  ol {
+    grid-template-columns: repeat(6, 42px);
   }
   .theme {
     order: 1;
