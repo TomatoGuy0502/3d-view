@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Download, Moon, Settings, Share, Sun } from "@lucide/vue";
+import { Download, Moon, Settings, Share, Sun, Trash2 } from "@lucide/vue";
 import { ref, useTemplateRef } from "vue";
 import { canBuzz, haptics } from "../composables/useHaptics";
 import { dark, toggleTheme } from "../composables/useTheme";
+import { updateSave } from "../game/storage";
 
 /** The gear in the top bar and the dialog it opens: what is set once, not per puzzle */
 const dialog = useTemplateRef("dialog");
@@ -24,6 +25,18 @@ async function install() {
   dialog.value!.close();
   await installPrompt?.prompt();
   canInstall.value = false; // a prompt can be used once
+}
+
+function forget() {
+  if (!confirm("所有玩法的過關紀錄和畫到一半的題目都會清掉，不能復原。確定要重設嗎？")) return;
+  updateSave((s) => {
+    delete s.done;
+    delete s.draw;
+    delete s.build;
+    delete s.lv;
+  });
+  // every board reads its save as it loads
+  location.reload();
 }
 // an iPad says it is a Mac, but a Mac has no touch screen
 const iOS =
@@ -65,6 +78,10 @@ const showSteps = iOS && !matchMedia("(display-mode: standalone)").matches;
       <p v-else-if="showSteps" class="steps">
         想放到主畫面、沒網路也能玩：按瀏覽器的「分享」<Share :size="14" />，再選「加入主畫面」。
       </p>
+      <div class="row">
+        <span>清掉所有過關紀錄</span>
+        <button @click="forget"><Trash2 :size="16" />重設進度</button>
+      </div>
       <button class="close" @click="dialog!.close()">完成</button>
     </div>
   </dialog>
