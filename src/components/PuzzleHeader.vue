@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from "vue";
-import { slot, useGame } from "../composables/useGame";
+import { say, slot, useGame } from "../composables/useGame";
 import { loadSave } from "../game/storage";
 import { dark, toggleTheme } from "../composables/useTheme";
 
@@ -33,6 +33,15 @@ function openLevels() {
   levels.value = [];
   more(Math.max(4, Math.ceil((top + 1) / PER_ROW) + 1));
   dialog.value!.showModal();
+}
+async function copyLink() {
+  dialog.value!.close();
+  try {
+    await navigator.clipboard.writeText(location.href);
+    say("已複製這一題的連結，貼給別人就能打開同一題。", "good");
+  } catch {
+    say("複製不了，請直接複製網址列的網址。", "bad");
+  }
 }
 function pick(n: number) {
   dialog.value!.close();
@@ -122,6 +131,7 @@ function pick(n: number) {
           </li>
         </ol>
         <button class="more" @click="more(4)">更多題目 ▾</button>
+        <button class="more" @click="copyLink">複製第 {{ level }} 題的連結</button>
       </div>
     </dialog>
   </header>

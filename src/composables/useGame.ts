@@ -68,13 +68,23 @@ function load(pl: Play, md: Mode, n: number) {
     (s.lv ??= {})[mode.value] = level.value;
   });
   say((level.value === 1 ? FIRST : INTRO)[pl]);
+  // the address always names the puzzle on screen, so copying it shares that puzzle
+  history.replaceState(null, "", `#${pl}-${mode.value}-${level.value}`);
 }
 
-{
+/** the puzzle a link points at ("#reverse-slope-12"); levels are generated from their number alone */
+function linked(): boolean {
+  const m = /^#(draw|reverse|build)-(cube|slope)-(\d{1,6})$/.exec(location.hash);
+  if (m) load(m[1] as Play, m[2] as Mode, Number(m[3]));
+  return !!m;
+}
+if (!linked()) {
   const s = loadSave();
   const md = s.mode === "slope" ? "slope" : "cube";
   load(PLAYS.find((p) => p === s.play) ?? "draw", md, savedLevel(md));
 }
+// a link opened in the tab the game is already in
+addEventListener("hashchange", linked);
 
 export function useGame() {
   return {
