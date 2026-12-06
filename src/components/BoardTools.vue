@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Box, Eraser, Eye, Lightbulb, Pencil, RotateCcw, Undo2 } from "@lucide/vue";
+import { Box, ChevronRight, Eraser, Eye, Lightbulb, Pencil, RotateCcw, Undo2 } from "@lucide/vue";
 import { computed } from "vue";
 import { useBuild } from "../composables/useBuild";
 import { useDrawing } from "../composables/useDrawing";
@@ -7,7 +7,7 @@ import { useGame } from "../composables/useGame";
 import { useReverse } from "../composables/useReverse";
 
 /** One toolbar for whichever play is active: every play offers the same four actions */
-const { play, tool, message } = useGame();
+const { play, tool, message, nextLevel } = useGame();
 const sheets = { draw: useDrawing(), reverse: useReverse(), build: useBuild() };
 const sheet = computed(() => sheets[play.value]);
 /** a solved board only offers "clear" */
@@ -39,7 +39,11 @@ const locked = computed(() => sheet.value.solved.value);
     <button :disabled="locked" @click="sheet.hint()"><Lightbulb :size="16" />提示</button>
     <button :disabled="locked" @click="sheet.reveal()"><Eye :size="16" />看答案</button>
   </div>
-  <div class="msg" :class="message.kind" aria-live="polite">{{ message.text }}</div>
+  <div class="msg" :class="message.kind">
+    <span aria-live="polite">{{ message.text }}</span>
+    <!-- right under the thumb once a puzzle is solved, rather than up in the top bar -->
+    <button v-if="locked" class="next" @click="nextLevel">下一題<ChevronRight :size="16" /></button>
+  </div>
 </template>
 
 <style scoped>
@@ -64,8 +68,15 @@ const locked = computed(() => sheet.value.solved.value);
   /* always room for two lines (padding and border included), so the board above does not
      resize when a short message replaces a long one */
   min-height: calc(2lh + 22px);
-  display: grid;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.next {
+  flex: none;
+  padding-right: 8px;
+  font-weight: 500;
 }
 .msg.good {
   border-color: var(--good);

@@ -75,7 +75,7 @@ export function createLineSheet(name: Play, rules: Rules) {
     solved.value = true;
     marks.value = { shift: d.shift };
     markDone(cheer, shown);
-    say("答對了！到下一題繼續挑戰，或按「清空」再畫一次。" + (rules.note ?? ""), "good");
+    say("答對了！按「清空」可以再畫一次。" + (rules.note ?? ""), "good");
   }
 
   watch(
