@@ -12,6 +12,8 @@ const INTRO: Record<Play, string> = {
   reverse: "看左邊的立體圖，在三個格子裡拖曳畫出上、前、右視圖，右鍵擦掉。",
   build: "點地板或積木往上疊，右鍵拿掉，堆出符合三視圖的形狀。",
 };
+const TRACE =
+  "第 1 題是描線關：照著綠色虛線，在兩個點之間拖曳描一遍。描完對照左邊的三視圖，看每一面是怎麼畫出來的。";
 const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
 
 // One game per page: state lives at module level so every component shares it.
@@ -55,7 +57,7 @@ function load(pl: Play, md: Mode, n: number) {
     s.mode = mode.value;
     (s.lv ??= {})[mode.value] = level.value;
   });
-  say(INTRO[pl]);
+  say(pl === "draw" && level.value === 1 ? TRACE : INTRO[pl]);
 }
 
 {

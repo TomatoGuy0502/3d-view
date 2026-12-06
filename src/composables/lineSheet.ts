@@ -20,6 +20,8 @@ interface Rules {
   answer(): { keys: string[]; shift?: Pt };
   /** added to the messages of a solved or revealed sheet */
   note?: string;
+  /** a tracing puzzle: the whole answer stays on the sheet as dashed lines to draw over */
+  trace?(): boolean;
 }
 
 /** A sheet of drawn line segments with undo, saving, checking and hints: shared by draw and reverse play */
@@ -37,8 +39,11 @@ export function createLineSheet(name: Play, rules: Rules) {
   function save() {
     updateSave((s) => ((s.draw ??= {})[slot()] = [...mine.value]));
   }
+  /** what is left to trace, on a tracing puzzle */
+  const guide = (): Marks | null =>
+    rules.trace?.() ? { ghost: rules.answer().keys.filter((k) => !mine.value.has(k)) } : null;
   function touched() {
-    marks.value = null;
+    marks.value = guide();
     solved.value = false;
   }
 
@@ -78,6 +83,7 @@ export function createLineSheet(name: Play, rules: Rules) {
     endStroke() {
       save();
       settle();
+      if (!solved.value) marks.value = guide();
     },
     add(units: string[]) {
       pushHistory();
