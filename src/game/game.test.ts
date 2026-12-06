@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { centred, diff } from "./board";
-import { generate } from "./generate";
+import { generate, puzzleFor } from "./generate";
 import { isoSolve } from "./iso";
 import { shiftKey, unitsBetween } from "./lattice";
 import { blank, topsVisible, trim } from "./model";
@@ -92,4 +92,15 @@ test("build play: a shape counts wherever it stands on the floor", () => {
   m.h.forEach((col, x) => col.forEach((h, y) => (floor.h[x + 4 - m.W][y + 4 - m.D] = h)));
   expect(viewSig(views(trim(floor)!))).toBe(viewSig(views(m)));
   expect(trim(blank(4, 4))).toBeNull();
+});
+
+test("the three plays never share a puzzle at the same level", () => {
+  for (const mode of ["cube", "slope"] as const)
+    for (let level = 1; level <= 12; level++) {
+      const shapes = (["draw", "reverse", "build"] as const).map((p) =>
+        JSON.stringify(puzzleFor(p, mode, level)),
+      );
+      expect(new Set(shapes).size).toBe(3);
+      expect(shapes[0]).toBe(JSON.stringify(generate(mode, level))); // draw keeps its puzzles
+    }
 });

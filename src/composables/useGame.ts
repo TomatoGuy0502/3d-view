@@ -1,7 +1,6 @@
 import { ref, shallowRef } from "vue";
-import { generate } from "../game/generate";
+import { puzzleFor } from "../game/generate";
 import { isoSolve } from "../game/iso";
-import { topsVisible } from "../game/model";
 import { loadSave, updateSave } from "../game/storage";
 import type { IsoSolution, Mode, Model, Play } from "../game/types";
 
@@ -27,9 +26,12 @@ export const tool = ref<Tool>("draw");
 export const done = ref(false);
 export const message = ref<{ text: string; kind: MessageKind }>({ text: "", kind: "" });
 
-/** save key of the current puzzle; draw play keeps the POC's "mode:level" */
+/**
+ * save key of the current puzzle; draw play keeps the POC's "mode:level".
+ * The other plays use "@" since their puzzles changed: saves under the old "play:" keys are ignored.
+ */
 export const slot = () =>
-  (play.value === "draw" ? "" : play.value + ":") + mode.value + ":" + level.value;
+  (play.value === "draw" ? "" : play.value + "@") + mode.value + ":" + level.value;
 const savedLevel = (md: Mode) => loadSave().lv?.[md] ?? 1;
 
 export function say(text: string, kind: MessageKind = "") {
@@ -44,8 +46,7 @@ function load(pl: Play, md: Mode, n: number) {
   play.value = pl;
   mode.value = pl === "build" ? "cube" : md; // build play only stacks cubes
   level.value = Math.max(1, n);
-  // a picture must show every column's top, or the views could not be worked out from it
-  puzzle.value = generate(mode.value, level.value, pl === "reverse" ? topsVisible : undefined);
+  puzzle.value = puzzleFor(pl, mode.value, level.value);
   sol.value = isoSolve(puzzle.value)!; // generate only returns shapes isoSolve can draw
   done.value = !!loadSave().done?.[slot()];
   tool.value = "draw";

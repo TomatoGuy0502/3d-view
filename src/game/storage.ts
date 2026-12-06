@@ -5,7 +5,7 @@ export interface Save {
   mode?: Mode;
   /** current level per mode */
   lv?: Partial<Record<Mode, number>>;
-  /** solved slots, keyed "mode:level" for draw play, "play:mode:level" otherwise */
+  /** solved slots, keyed "mode:level" for draw play, "play@mode:level" otherwise */
   done?: Record<string, 1>;
   /** drawn lines per slot (draw and reverse play) */
   draw?: Record<string, string[]>;

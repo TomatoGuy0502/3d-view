@@ -1,8 +1,8 @@
 import { isoSolve } from "./iso";
 import { segDir } from "./lattice";
-import { blank, connected, maxTh, tight } from "./model";
+import { blank, connected, maxTh, tight, topsVisible } from "./model";
 import { countSolutions } from "./solver";
-import type { Mode, Model } from "./types";
+import type { Mode, Model, Play } from "./types";
 
 /** mulberry32: small seeded PRNG so every (mode, level) always gives the same puzzle */
 function rng32(a: number): () => number {
@@ -17,11 +17,16 @@ function rng32(a: number): () => number {
 
 /**
  * Deterministic puzzle for a level; prefers shapes whose three views have a unique answer.
- * `accept` adds a requirement; levels whose usual puzzle already passes it stay the same.
+ * `accept` adds a requirement; `salt` starts a different random sequence for the same level.
  */
-export function generate(mode: Mode, level: number, accept?: (m: Model) => boolean): Model {
+export function generate(
+  mode: Mode,
+  level: number,
+  accept?: (m: Model) => boolean,
+  salt = 0,
+): Model {
   const slope = mode === "slope";
-  const r = rng32(level * 7919 + (slope ? 90001 : 13));
+  const r = rng32(level * 7919 + (slope ? 90001 : 13) + salt);
   const ri = (n: number) => Math.floor(r() * n);
   let n: number;
   let H: number;
@@ -84,4 +89,26 @@ export function generate(mode: Mode, level: number, accept?: (m: Model) => boole
   }
   if (!last) throw new Error(`no puzzle for ${mode} ${level}`);
   return last;
+}
+
+const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
+
+/**
+ * The puzzle of one play at one level. Each play has its own sequence, and a later play never
+ * repeats the shape an earlier play has at the same level (draw keeps the original puzzles).
+ */
+export function puzzleFor(play: Play, mode: Mode, level: number): Model {
+  const taken: string[] = [];
+  for (const [i, p] of PLAYS.entries()) {
+    const m = generate(
+      mode,
+      level,
+      // a picture must show every column's top, or the views could not be worked out from it
+      (c) => (p !== "reverse" || topsVisible(c)) && !taken.includes(JSON.stringify(c)),
+      i * 500009,
+    );
+    if (p === play) return m;
+    taken.push(JSON.stringify(m));
+  }
+  throw new Error(`unknown play ${play}`);
 }
