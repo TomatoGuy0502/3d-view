@@ -17,7 +17,7 @@ for (let k = 0; k <= KX; k++) for (let m = k % 2; m <= MY; m += 2) DOTS += `M${k
 const LEGEND = [
   ["前", C * 0.42, 0.62],
   ["右", C * 1.58, 0.62],
-  ["上", C, -0.45],
+  ["上", C, -0.62],
 ] as const;
 
 const svg = useTemplateRef("svg");
@@ -109,9 +109,10 @@ function cancel() {
       stroke-width=".02"
     />
     <path :d="DOTS" stroke="var(--dot)" stroke-width=".1" stroke-linecap="round" fill="none" />
-    <g :transform="`translate(${C * 0.2},${MY / 2 - 1.05})`">
+    <!-- axes legend: its corner and three ends sit exactly on dots (corner = dot k1, m MY−1) -->
+    <g :transform="`translate(0,${MY / 2 - 1})`">
       <path
-        :d="`M${C} .5 L0 0 M${C} .5 L${2 * C} 0 M${C} .5 V-.35`"
+        :d="`M${C} .5 L0 0 M${C} .5 L${2 * C} 0 M${C} .5 V-.5`"
         stroke="var(--muted)"
         stroke-width=".04"
         fill="none"
