@@ -142,3 +142,15 @@ button[aria-pressed="true"] {
     font-size: 13px;
   }
 }
+
+/* modal dialogs: level overview, settings */
+dialog {
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}

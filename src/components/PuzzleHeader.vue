@@ -1,22 +1,11 @@
 <script setup lang="ts">
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Contrast,
-  Download,
-  Link,
-  Moon,
-  Share,
-  Sun,
-} from "@lucide/vue";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Contrast, Link } from "@lucide/vue";
 import { ref, useTemplateRef } from "vue";
 import { say, slot, useGame } from "../composables/useGame";
 import { loadSave, type Solved } from "../game/storage";
-import { dark, toggleTheme } from "../composables/useTheme";
+import SettingsButton from "./SettingsButton.vue";
 
-/** The top bar: what to play (play + difficulty), which level, and the theme */
+/** The top bar: what to play (play + difficulty), which level, and the settings */
 const { play, mode, level, done, setPlay, setMode, setLevel, prevLevel, nextLevel } = useGame();
 const PLAYS = [
   ["draw", "畫立體圖"],
@@ -64,29 +53,6 @@ async function copyLink() {
     say("複製不了，請直接複製網址列的網址。", "bad");
   }
 }
-/* Installing to the home screen. Chrome hands over its own prompt to show when asked; Safari on
-   an iPhone or iPad has no prompt at all, so there the steps are spelled out instead. */
-interface InstallPrompt extends Event {
-  prompt(): Promise<unknown>;
-}
-let installPrompt: InstallPrompt | null = null;
-const canInstall = ref(false);
-addEventListener("beforeinstallprompt", (ev) => {
-  ev.preventDefault(); // no banner of the browser's own: the button in the overview asks
-  installPrompt = ev as InstallPrompt;
-  canInstall.value = true;
-});
-addEventListener("appinstalled", () => (canInstall.value = false));
-async function install() {
-  dialog.value!.close();
-  await installPrompt?.prompt();
-  canInstall.value = false; // a prompt can be used once
-}
-// an iPad says it is a Mac, but a Mac has no touch screen
-const iOS =
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
-const showSteps = iOS && !matchMedia("(display-mode: standalone)").matches;
 function pick(n: number) {
   dialog.value!.close();
   setLevel(n);
@@ -133,15 +99,7 @@ function pick(n: number) {
         </button>
         <button aria-label="下一題" @click="nextLevel"><ChevronRight :size="18" /></button>
       </div>
-      <button
-        class="theme"
-        :aria-label="dark ? '切換成淺色主題' : '切換成深色主題'"
-        :title="dark ? '淺色主題' : '深色主題'"
-        @click="toggleTheme"
-      >
-        <!-- what you switch to: sun in dark mode, moon in light mode -->
-        <component :is="dark ? Sun : Moon" :size="18" />
-      </button>
+      <SettingsButton />
     </div>
     <!-- a click on the backdrop lands on the dialog itself -->
     <dialog ref="dialog" aria-label="選關" @click.self="dialog!.close()">
@@ -170,12 +128,6 @@ function pick(n: number) {
         <button class="more" @click="copyLink">
           <Link :size="16" />複製第 {{ level }} 題的連結
         </button>
-        <button v-if="canInstall" class="more" @click="install">
-          <Download :size="16" />安裝到這台裝置
-        </button>
-        <p v-else-if="showSteps" class="steps">
-          想放到主畫面、沒網路也能玩：按瀏覽器的「分享」<Share :size="14" />，再選「加入主畫面」。
-        </p>
       </div>
     </dialog>
   </header>
@@ -231,16 +183,6 @@ h1 span {
 .helped {
   color: var(--muted);
 }
-dialog {
-  padding: 0;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-}
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
-}
 .levels {
   padding: 16px;
   max-height: 80dvh;
@@ -250,15 +192,6 @@ dialog::backdrop {
 .more {
   margin-top: 10px;
   color: var(--muted);
-}
-.steps {
-  margin: 12px 0 0;
-  max-width: 318px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.steps svg {
-  vertical-align: -2px;
 }
 .tally {
   margin: 0 0 12px;
@@ -304,12 +237,7 @@ ol button[aria-current] {
   top: 4px;
   right: 4px;
 }
-.theme {
-  display: grid;
-  place-items: center;
-  padding: 7px 10px;
-}
-/* phone: title, level and theme on the first row, the two button groups on the second */
+/* phone: title, level and settings on the first row, the two button groups on the second */
 @media (max-width: 720px) {
   .bar {
     padding: 8px 10px;
@@ -327,10 +255,6 @@ ol button[aria-current] {
   }
   ol {
     grid-template-columns: repeat(6, 42px);
-  }
-  .theme {
-    order: 1;
-    padding: 5px 8px;
   }
   .group {
     order: 2;
