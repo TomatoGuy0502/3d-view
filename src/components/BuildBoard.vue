@@ -81,14 +81,17 @@ const VIEW_LABELS = ["上", "前", "右"];
     <text :x="FLOOR * C * 0.5 - 0.35" :y="FLOOR / 4 + 0.55">前</text>
     <text :x="FLOOR * C * 1.5 + 0.35" :y="FLOOR / 4 + 0.55">右</text>
   </svg>
-  <div v-if="built" class="mine">
+  <div class="mine">
     <h2>
       你堆出來的三視圖
-      <span v-for="(ok, i) in matches" :key="i" :class="ok ? 'good' : 'bad'">
-        {{ VIEW_LABELS[i] }}{{ ok ? "✓" : "✗" }}
-      </span>
+      <template v-if="built">
+        <span v-for="(ok, i) in matches" :key="i" :class="ok ? 'good' : 'bad'">
+          {{ VIEW_LABELS[i] }}{{ ok ? "✓" : "✗" }}
+        </span>
+      </template>
     </h2>
-    <ThreeViews :model="built" row />
+    <ThreeViews v-if="built" :model="built" row />
+    <div v-else class="canvas empty">還沒放積木</div>
   </div>
 </template>
 
@@ -166,6 +169,12 @@ svg {
   display: flex;
   flex-direction: column;
   margin-top: 10px;
+}
+.empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
 }
 .mine span {
   margin-left: 8px;
