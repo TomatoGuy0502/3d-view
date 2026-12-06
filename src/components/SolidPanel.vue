@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useGame } from "../composables/useGame";
+import { roomy } from "../composables/useMedia";
 import { toScreen } from "../game/board";
 import { segEnds } from "../game/lattice";
 
@@ -42,21 +43,15 @@ const lines = computed(() =>
       />
       <path :d="lines" fill="none" stroke="var(--ink)" stroke-width=".06" stroke-linecap="round" />
     </svg>
-    <ul class="rules">
-      <li>左下那面是「前」，右下那面是「右」。</li>
-      <li>三個視圖都要畫：外框，加上表面有高低落差的每一條線。</li>
-      <li>上視圖的下緣是前面，右緣是右面。</li>
-      <li>看不到的地方沒有藏積木：每一疊的頂面都看得到。</li>
-      <li v-if="mode === 'slope'">斜坡從正面或側面看是一條 45° 斜線。</li>
-    </ul>
+    <details class="rules" :open="roomy">
+      <summary>規則</summary>
+      <ul>
+        <li>左下那面是「前」，右下那面是「右」。</li>
+        <li>三個視圖都要畫：外框，加上表面有高低落差的每一條線。</li>
+        <li>上視圖的下緣是前面，右緣是右面。</li>
+        <li>看不到的地方沒有藏積木：每一疊的頂面都看得到。</li>
+        <li v-if="mode === 'slope'">斜坡從正面或側面看是一條 45° 斜線。</li>
+      </ul>
+    </details>
   </section>
 </template>
-
-<style scoped>
-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 440px;
-}
-</style>

@@ -6,9 +6,9 @@ import { viewsLayout } from "../game/viewsLayout";
 import ViewGrid from "./ViewGrid.vue";
 
 /** Top, front and right view of a (non-empty) model on one sheet */
-const props = defineProps<{ model: Model }>();
+const props = defineProps<{ model: Model; row?: boolean }>();
 const v = computed(() => views(props.model));
-const at = computed(() => viewsLayout(v.value));
+const at = computed(() => viewsLayout(v.value, props.row));
 </script>
 
 <template>
@@ -18,12 +18,3 @@ const at = computed(() => viewsLayout(v.value));
     <ViewGrid :grid="v.side" v-bind="at.side" />
   </svg>
 </template>
-
-<style scoped>
-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 440px;
-}
-</style>

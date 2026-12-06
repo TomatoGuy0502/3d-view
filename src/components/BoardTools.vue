@@ -64,4 +64,15 @@ const locked = computed(() => sheet.value.solved.value);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+@media (max-width: 720px) {
+  .tools {
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .msg {
+    margin-top: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+}
 </style>

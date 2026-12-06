@@ -12,8 +12,8 @@ const { play } = useGame();
 </script>
 
 <template>
-  <!-- layout: 製圖桌。左欄是題目，右欄是作答區（依玩法換畫板），下方一排工具 -->
-  <div class="wrap">
+  <!-- layout: 製圖桌。上方一條工具列，左欄是題目，右欄是作答區（依玩法換畫板），下方一排工具 -->
+  <div class="page">
     <PuzzleHeader />
     <div class="main">
       <SolidPanel v-if="play === 'reverse'" />
@@ -38,23 +38,32 @@ const { play } = useGame();
 </template>
 
 <style scoped>
-.wrap {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 16px;
+/* The page is exactly one screen tall: the header takes what it needs, the panels share the
+   rest, and inside each panel the diagram is the part that shrinks (see .canvas). */
+.page {
+  height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 .main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 14px 16px 16px;
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 14px;
-  align-items: start;
 }
 @media (max-width: 720px) {
+  /* stacked: a short strip for the question, the rest for the board fingers work on */
   .main {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 5fr);
+    gap: 10px;
+    padding: 10px;
   }
 }
 </style>

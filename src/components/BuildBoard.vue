@@ -88,16 +88,12 @@ const VIEW_LABELS = ["上", "前", "右"];
         {{ VIEW_LABELS[i] }}{{ ok ? "✓" : "✗" }}
       </span>
     </h2>
-    <ThreeViews :model="built" class="preview" />
+    <ThreeViews :model="built" row />
   </div>
 </template>
 
 <style scoped>
 svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 460px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -160,10 +156,16 @@ text {
   fill: var(--muted);
   text-anchor: middle;
 }
+/* the floor gets twice the height of the preview strip */
+svg {
+  flex-grow: 2;
+}
 .mine {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   margin-top: 10px;
-  border-top: 1px solid var(--rule);
-  padding-top: 10px;
 }
 .mine span {
   margin-left: 8px;
@@ -173,8 +175,5 @@ text {
 }
 .bad {
   color: var(--bad);
-}
-.preview {
-  max-height: 170px;
 }
 </style>

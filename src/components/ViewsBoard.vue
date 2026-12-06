@@ -175,10 +175,6 @@ function cancel() {
 
 <style scoped>
 svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 520px;
   touch-action: none;
   cursor: crosshair;
   user-select: none;

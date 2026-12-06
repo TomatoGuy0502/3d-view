@@ -42,6 +42,10 @@ body {
   border-radius: var(--radius);
   padding: 14px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  /* a column whose diagram takes whatever height the fixed parts leave */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .sheet h2 {
   font-family: var(--font-mono);
@@ -53,15 +57,26 @@ body {
 }
 /* the drafting surface behind every diagram */
 .canvas {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
   background-color: var(--canvas);
   border: 1px solid var(--rule);
   border-radius: 12px;
 }
 .rules {
-  margin: 12px 0 0;
-  padding: 0 0 0 18px;
+  margin-top: 10px;
   color: var(--muted);
   font-size: 13px;
+}
+.rules summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.rules ul {
+  margin: 6px 0 0;
+  padding: 0 0 0 18px;
 }
 button {
   font: inherit;
@@ -98,4 +113,21 @@ button[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent-ink);
   box-shadow: 0 2px 6px rgb(228 105 79 / 0.3);
+}
+@media (max-width: 720px) {
+  .sheet {
+    padding: 10px;
+  }
+  /* the panel titles only label what is already obvious on a phone */
+  .sheet > h2 {
+    display: none;
+  }
+  .rules {
+    margin-top: 6px;
+  }
+  button {
+    min-height: 34px;
+    padding: 5px 9px;
+    font-size: 13px;
+  }
 }
