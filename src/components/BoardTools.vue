@@ -9,7 +9,7 @@ import { useReverse } from "../composables/useReverse";
 const { play, tool, message } = useGame();
 const sheets = { draw: useDrawing(), reverse: useReverse(), build: useBuild() };
 const sheet = computed(() => sheets[play.value]);
-/** a solved (or revealed) board only offers "clear" */
+/** a solved board only offers "clear" */
 const locked = computed(() => sheet.value.solved.value);
 </script>
 
@@ -54,6 +54,11 @@ const locked = computed(() => sheet.value.solved.value);
   border-radius: 10px;
   background: var(--canvas);
   font-size: 14px;
+  /* always room for two lines (padding and border included), so the board above does not
+     resize when a short message replaces a long one */
+  min-height: calc(2lh + 22px);
+  display: grid;
+  align-items: center;
 }
 .msg.good {
   border-color: var(--good);
@@ -73,6 +78,8 @@ const locked = computed(() => sheet.value.solved.value);
     margin-top: 8px;
     padding: 6px 10px;
     font-size: 13px;
+    /* narrower lines: the longest messages take three */
+    min-height: calc(3lh + 14px);
   }
 }
 </style>
