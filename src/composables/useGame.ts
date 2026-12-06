@@ -39,7 +39,11 @@ const savedLevel = (md: Mode) => loadSave().lv?.[md] ?? 1;
 export function say(text: string, kind: MessageKind = "") {
   message.value = { text, kind };
 }
-export function markDone() {
+/** goes up each time the player solves a puzzle: the cue to celebrate */
+export const cheers = ref(0);
+/** `cheer` is false when a saved, already solved sheet is only being loaded */
+export function markDone(cheer = true) {
+  if (cheer) cheers.value++;
   done.value = true;
   updateSave((s) => ((s.done ??= {})[slot()] = 1));
 }

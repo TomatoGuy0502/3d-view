@@ -54,13 +54,13 @@ export function createLineSheet(name: Play, rules: Rules) {
   }
 
   /** called after every change: a correct sheet is accepted at once and locks until cleared */
-  function settle() {
+  function settle(cheer = true) {
     if (!mine.value.size) return;
     const d = rules.diff(mine.value);
     if (d.extra.size || d.missing.length) return;
     solved.value = true;
     marks.value = { shift: d.shift };
-    markDone();
+    markDone(cheer);
     say("答對了！按 ▶ 挑戰下一題，或按「清空」再畫一次。" + (rules.note ?? ""), "good");
   }
 
@@ -71,7 +71,7 @@ export function createLineSheet(name: Play, rules: Rules) {
       mine.value = new Set(loadSave().draw?.[slot()] ?? []);
       history = [];
       touched();
-      settle();
+      settle(false);
     },
     { immediate: true },
   );

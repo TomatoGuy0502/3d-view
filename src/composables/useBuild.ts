@@ -42,10 +42,10 @@ function save() {
 }
 
 /** called after every change: a correct build is accepted at once and locks until cleared */
-function settle() {
+function settle(cheer = true) {
   solved.value = matches.value.every(Boolean);
   if (!solved.value) return;
-  markDone();
+  markDone(cheer);
   say("答對了！按 ▶ 挑戰下一題，或按「清空」再堆一次。", "good");
 }
 
@@ -56,7 +56,7 @@ watch(
     heights.value = loadSave().build?.[slot()] ?? empty();
     history = [];
     dropped.value = null;
-    settle();
+    settle(false);
   },
   { immediate: true },
 );

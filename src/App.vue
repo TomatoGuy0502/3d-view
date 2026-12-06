@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BoardTools from "./components/BoardTools.vue";
 import BuildBoard from "./components/BuildBoard.vue";
+import ConfettiBurst from "./components/ConfettiBurst.vue";
 import DrawingBoard from "./components/DrawingBoard.vue";
 import PuzzleHeader from "./components/PuzzleHeader.vue";
 import SolidPanel from "./components/SolidPanel.vue";
@@ -15,6 +16,7 @@ const { play } = useGame();
   <!-- layout: 製圖桌。上方一條工具列，左欄是題目，右欄是作答區（依玩法換畫板），下方一排工具 -->
   <div class="page">
     <PuzzleHeader />
+    <ConfettiBurst />
     <div class="main">
       <SolidPanel v-if="play === 'reverse'" />
       <ViewsPanel v-else />
