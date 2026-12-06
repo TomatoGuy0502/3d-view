@@ -72,7 +72,7 @@ export function createLineSheet(name: Play, rules: Rules) {
     if (d.extra.size || d.missing.length) return;
     solved.value = true;
     marks.value = { shift: d.shift };
-    markDone(cheer);
+    markDone(cheer, shown);
     say("答對了！按 ▶ 挑戰下一題，或按「清空」再畫一次。" + (rules.note ?? ""), "good");
   }
 

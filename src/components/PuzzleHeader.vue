@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from "vue";
 import { say, slot, useGame } from "../composables/useGame";
-import { loadSave } from "../game/storage";
+import { loadSave, type Solved } from "../game/storage";
 import { dark, toggleTheme } from "../composables/useTheme";
 
 /** The top bar: what to play (play + difficulty), which level, and the theme */
@@ -11,18 +11,21 @@ const PLAYS = [
   ["reverse", "畫三視圖"],
   ["build", "堆積木"],
 ] as const;
+/** how a solved puzzle is marked: alone, or with the answer shown */
+const MARK = { 1: "✓", 2: "◐" } as const;
+const MARK_NAME = { 1: "已過關", 2: "看答案後完成" } as const;
 
 /* Level overview: the levels of this play and difficulty, solved ones ticked. Levels never
    run out, so it shows whole rows up to a little past the furthest one reached, and a button
    under them brings more. */
 const PER_ROW = 6;
 const dialog = useTemplateRef("dialog");
-const levels = ref<{ n: number; done: boolean }[]>([]);
-let solved: Record<string, 1> = {};
+const levels = ref<{ n: number; done: 0 | Solved }[]>([]);
+let solved: Record<string, Solved> = {};
 /** show `rows` more rows of levels */
 function more(rows: number) {
   for (let n = levels.value.length + 1, end = n + rows * PER_ROW; n < end; n++)
-    levels.value.push({ n, done: !!solved[slot(n)] });
+    levels.value.push({ n, done: solved[slot(n)] ?? 0 });
 }
 function openLevels() {
   solved = loadSave().done ?? {};
@@ -78,12 +81,12 @@ function pick(n: number) {
         <button aria-label="上一題" :disabled="level <= 1" @click="prevLevel">◀</button>
         <button
           class="pick"
-          :class="{ done }"
+          :class="{ done: done === 1, helped: done === 2 }"
           title="選關"
           aria-haspopup="dialog"
           @click="openLevels"
         >
-          第 {{ level }} 題{{ done ? " ✓" : "" }}
+          第 {{ level }} 題{{ done ? " " + MARK[done] : "" }}
         </button>
         <button aria-label="下一題" @click="nextLevel">▶</button>
       </div>
@@ -121,12 +124,12 @@ function pick(n: number) {
         <ol>
           <li v-for="l in levels" :key="l.n">
             <button
-              :class="{ done: l.done }"
+              :class="{ done: l.done === 1, helped: l.done === 2 }"
               :aria-current="l.n === level || undefined"
-              :aria-label="`第 ${l.n} 題${l.done ? '，已過關' : ''}`"
+              :aria-label="`第 ${l.n} 題${l.done ? '，' + MARK_NAME[l.done] : ''}`"
               @click="pick(l.n)"
             >
-              {{ l.n }}<span v-if="l.done" aria-hidden="true">✓</span>
+              {{ l.n }}<span v-if="l.done" aria-hidden="true">{{ MARK[l.done] }}</span>
             </button>
           </li>
         </ol>
@@ -183,6 +186,9 @@ h1 span {
 }
 .done {
   color: var(--good);
+}
+.helped {
+  color: var(--muted);
 }
 dialog {
   padding: 0;

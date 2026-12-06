@@ -1,12 +1,15 @@
 import type { Mode, Play } from "./types";
 
+/** 1 = solved alone, 2 = finished with the answer shown */
+export type Solved = 1 | 2;
+
 export interface Save {
   play?: Play;
   mode?: Mode;
   /** current level per mode */
   lv?: Partial<Record<Mode, number>>;
   /** solved slots, keyed "mode:level" for draw play, "play@mode:level" otherwise */
-  done?: Record<string, 1>;
+  done?: Record<string, Solved>;
   /** drawn lines per slot (draw and reverse play) */
   draw?: Record<string, string[]>;
   /** stacked heights per slot (build play) */

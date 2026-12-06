@@ -1,7 +1,7 @@
 import { ref, shallowRef } from "vue";
 import { puzzleFor } from "../game/generate";
 import { isoSolve } from "../game/iso";
-import { loadSave, updateSave } from "../game/storage";
+import { loadSave, type Solved, updateSave } from "../game/storage";
 import type { IsoSolution, Mode, Model, Play } from "../game/types";
 
 export type Tool = "draw" | "erase";
@@ -31,7 +31,8 @@ export const level = ref(1);
 export const puzzle = shallowRef<Model>(undefined!);
 export const sol = shallowRef<IsoSolution>(undefined!);
 export const tool = ref<Tool>("draw");
-export const done = ref(false);
+/** how the puzzle on screen was solved, 0 while it is not */
+export const done = ref<0 | Solved>(0);
 export const message = ref<{ text: string; kind: MessageKind }>({ text: "", kind: "" });
 
 /**
@@ -47,11 +48,16 @@ export function say(text: string, kind: MessageKind = "") {
 }
 /** goes up each time the player solves a puzzle: the cue to celebrate */
 export const cheers = ref(0);
-/** `cheer` is false when a saved, already solved sheet is only being loaded */
-export function markDone(cheer = true) {
+/**
+ * `cheer` is false when a saved, already solved sheet is only being loaded;
+ * `helped` when the answer was on show while the player finished it.
+ */
+export function markDone(cheer = true, helped = false) {
   if (cheer) cheers.value++;
-  done.value = true;
-  updateSave((s) => ((s.done ??= {})[slot()] = 1));
+  // loading keeps the mark it was saved with; solving alone later replaces a helped mark, never the reverse
+  const mark = !cheer && done.value ? done.value : helped && done.value !== 1 ? 2 : 1;
+  done.value = mark;
+  updateSave((s) => ((s.done ??= {})[slot()] = mark));
 }
 
 function load(pl: Play, md: Mode, n: number) {
@@ -60,7 +66,7 @@ function load(pl: Play, md: Mode, n: number) {
   level.value = Math.max(1, n);
   puzzle.value = puzzleFor(pl, mode.value, level.value);
   sol.value = isoSolve(puzzle.value)!; // generate only returns shapes isoSolve can draw
-  done.value = !!loadSave().done?.[slot()];
+  done.value = loadSave().done?.[slot()] ?? 0;
   tool.value = "draw";
   updateSave((s) => {
     s.play = pl;
