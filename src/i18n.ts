@@ -1,3 +1,4 @@
+import { useTitle } from "@vueuse/core";
 import { watchEffect } from "vue";
 import { createI18n } from "vue-i18n";
 import en from "./locales/en";
@@ -31,10 +32,8 @@ export const i18n = createI18n({
 export const t = i18n.global.t;
 export const locale = i18n.global.locale;
 
-watchEffect(() => {
-  document.documentElement.lang = locale.value;
-  document.title = t("title");
-});
+useTitle(() => t("title"));
+watchEffect(() => (document.documentElement.lang = locale.value));
 
 export function setLocale(l: Locale) {
   locale.value = l;
