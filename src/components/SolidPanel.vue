@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
 import { useGame } from "../composables/useGame";
-import { roomy } from "../composables/useMedia";
+import { compact, roomy } from "../composables/useMedia";
 import { useReverse } from "../composables/useReverse";
 import { useSpin } from "../composables/useSpin";
 import { toScreen } from "../game/board";
@@ -9,9 +9,10 @@ import { segEnds } from "../game/lattice";
 import { maxTh } from "../game/model";
 import { solidFaces } from "../game/solid";
 import { t } from "../i18n";
+import RulesList from "./RulesList.vue";
 
 /** The puzzle as a shaded isometric picture (the question of reverse play) */
-const { sol, mode, puzzle } = useGame();
+const { sol, puzzle } = useGame();
 const { solved } = useReverse();
 
 const PAD = 0.4;
@@ -115,15 +116,9 @@ const lines = computed(() =>
         />
       </template>
     </svg>
-    <details class="rules" :open="roomy">
+    <details v-if="!compact" class="rules" :open="roomy">
       <summary>{{ t("panel.rules") }}</summary>
-      <ul>
-        <li>{{ t("rules.solidFrontRight") }}</li>
-        <li>{{ t("rules.drawAll") }}</li>
-        <li>{{ t("rules.topEdge") }}</li>
-        <li>{{ t("rules.hidden") }}</li>
-        <li v-if="mode === 'slope'">{{ t("rules.slopeLine") }}</li>
-      </ul>
+      <RulesList />
     </details>
   </section>
 </template>

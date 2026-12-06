@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Contrast, Link } from "@lucide/vue";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleQuestionMark,
+  Contrast,
+  Link,
+} from "@lucide/vue";
 import { ref, useTemplateRef, watch } from "vue";
 import { say, slot, useGame } from "../composables/useGame";
 import { compact } from "../composables/useMedia";
 import { loadSave, type Solved } from "../game/storage";
 import { t } from "../i18n";
+import RulesList from "./RulesList.vue";
 import SettingsButton from "./SettingsButton.vue";
 
 /**
@@ -22,6 +31,7 @@ const markName = (m: Solved) => t(m === 1 ? "header.solved" : "header.helped");
    under them brings more. */
 const PER_ROW = 6;
 const menu = useTemplateRef("menu");
+const rules = useTemplateRef("rules");
 /** what the dialog shows: play and difficulty, the levels, or both under the one compact button */
 const section = ref<"mode" | "levels" | "both">("both");
 const levels = ref<{ n: number; done: 0 | Solved }[]>([]);
@@ -116,7 +126,29 @@ function pick(n: number) {
         </div>
       </template>
       <SettingsButton />
+      <!-- the rules sit under the question panel unless room is short; then they are here -->
+      <button
+        v-if="compact"
+        class="help"
+        :aria-label="t('panel.rules')"
+        :title="t('panel.rules')"
+        aria-haspopup="dialog"
+        @click="rules!.showModal()"
+      >
+        <CircleQuestionMark :size="18" />
+      </button>
     </div>
+    <dialog ref="rules" :aria-label="t('panel.rules')" @click.self="rules!.close()">
+      <div class="box">
+        <div class="body">
+          <h2>{{ t("panel.rules") }}</h2>
+          <div class="rules"><RulesList /></div>
+        </div>
+        <div class="foot">
+          <button class="close" @click="rules!.close()">{{ t("settings.done") }}</button>
+        </div>
+      </div>
+    </dialog>
     <!-- a click on the backdrop lands on the dialog itself -->
     <dialog
       ref="menu"
@@ -260,6 +292,14 @@ h1 span {
   flex-direction: column;
   gap: 14px;
 }
+.box .rules {
+  margin-top: 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+.help {
+  padding: 7px 10px;
+}
 .foot {
   padding: 8px 16px 16px;
 }
@@ -283,6 +323,11 @@ h2 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* an inline icon sits on the text's baseline, which lifts it above the middle of the letters */
+.menu .label svg {
+  vertical-align: -2px;
+  margin-left: 3px;
 }
 .level {
   display: flex;
@@ -360,6 +405,9 @@ ol button[aria-current] {
   .bar {
     padding: 8px 10px;
     gap: 6px 8px;
+  }
+  .help {
+    padding: 5px 8px;
   }
 }
 </style>
