@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import { svgPoint } from "../composables/svgPoint";
 import { useDrawing } from "../composables/useDrawing";
 import { useGame } from "../composables/useGame";
 import { C, KX, MY, nearestDot, toScreen } from "../game/board";
 import { segEnds, unitsBetween } from "../game/lattice";
+import { maxTh } from "../game/model";
+import { camera, HOME, solidFaces } from "../game/solid";
 import type { Pt } from "../game/types";
 
-const { sol, tool } = useGame();
+const { sol, tool, puzzle } = useGame();
 const { mine, solved, marks, beginStroke, endStroke, drawLine, eraseAt } = useDrawing();
 
 const PAD = 0.5;
@@ -52,9 +54,105 @@ const dragLine = computed(() => {
   return { x1, y1, x2, y2, ok: d.ok, moved: !!d.to };
 });
 
+/* Once solved, dragging turns the solid. `spun` swaps the flat picture for the 3D one;
+   `slide` is how far it has moved from where it was drawn (0) to the middle of the board (1). */
+const spun = ref(false);
+const yaw = ref(HOME.yaw);
+const pitch = ref(HOME.pitch);
+const slide = ref(0);
+/** last pointer position while turning */
+let turning: { x: number; y: number } | null = null;
+let raf = 0;
+const STEP = Math.PI / 12;
+const MS = 250;
+
+/** slide out to the middle of the board, or (home) turn and slide back to the drawing */
+function glide(home: boolean) {
+  cancelAnimationFrame(raf);
+  // come back the short way round
+  const dy = yaw.value - HOME.yaw;
+  const from = {
+    yaw: HOME.yaw + Math.atan2(Math.sin(dy), Math.cos(dy)),
+    pitch: pitch.value,
+    slide: slide.value,
+  };
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const k = still ? 1 : Math.min(1, Math.max(0, now - t0) / MS);
+    const e = k * (2 - k);
+    if (home) {
+      yaw.value = from.yaw + (HOME.yaw - from.yaw) * e;
+      pitch.value = from.pitch + (HOME.pitch - from.pitch) * e;
+      slide.value = from.slide * (1 - e);
+    } else slide.value = from.slide + (1 - from.slide) * e;
+    if (k < 1) raf = requestAnimationFrame(step);
+    else if (home) spun.value = false;
+  };
+  step(t0);
+}
+function turn(dYaw: number, dPitch: number) {
+  if (!spun.value || slide.value < 1) glide(false);
+  spun.value = true;
+  yaw.value += dYaw;
+  pitch.value = Math.min(Math.PI / 2, Math.max(0, pitch.value + dPitch));
+}
+const goHome = () => spun.value && glide(true);
+// a new puzzle, an undo or a clear replaces the marks: back to the drawing at once
+watch(marks, () => {
+  cancelAnimationFrame(raf);
+  spun.value = false;
+  yaw.value = HOME.yaw;
+  pitch.value = HOME.pitch;
+  slide.value = 0;
+});
+function key(ev: KeyboardEvent) {
+  if (!solved.value) return;
+  const d = {
+    ArrowLeft: [STEP, 0],
+    ArrowRight: [-STEP, 0],
+    ArrowUp: [0, -STEP],
+    ArrowDown: [0, STEP],
+  }[ev.key];
+  if (d) turn(d[0], d[1]);
+  else if (ev.key === "Home") goHome();
+  else return;
+  ev.preventDefault();
+}
+
+const solid = computed(() => solidFaces(puzzle.value));
+/** the turned solid, far faces first */
+const spunFaces = computed(() => {
+  const shift = marks.value?.shift;
+  if (!spun.value || !shift) return [];
+  const m = puzzle.value;
+  const c = [m.W / 2, m.D / 2, maxTh(m) / 2];
+  const from = toScreen(c[0] - c[2] + shift[0], c[1] + c[2] + shift[1]);
+  const to = [(KX * C) / 2, MY / 4];
+  const at = from.map((v, i) => v + (to[i] - v) * slide.value);
+  const cam = camera(yaw.value, pitch.value);
+  const dot = (p: number[]) => p[0] * cam.toward[0] + p[1] * cam.toward[1] + p[2] * cam.toward[2];
+  const xy = (p: number[]) =>
+    cam
+      .flat([p[0] - c[0], p[1] - c[1], p[2] - c[2]])
+      .map((v, i) => v + at[i])
+      .join(" ");
+  return solid.value
+    .filter((f) => dot(f.n) > 1e-6)
+    .sort((p, q) => dot(p.cell) - dot(q.cell))
+    .map((f) => ({
+      type: f.type,
+      points: f.pts.map(xy).join(" "),
+      lines: f.lines.map(([p, q]) => `M${xy(p)}L${xy(q)}`).join(""),
+    }));
+});
+
 function down(ev: PointerEvent) {
-  if (solved.value) return;
   svg.value!.setPointerCapture(ev.pointerId);
+  if (solved.value) {
+    turning = { x: ev.clientX, y: ev.clientY };
+    return;
+  }
   const [x, y] = svgPoint(svg.value!, ev);
   beginStroke();
   if (tool.value === "erase" || ev.button === 2) {
@@ -64,6 +162,13 @@ function down(ev: PointerEvent) {
   } else drag.value = { from: nearestDot(x, y), to: null, ok: false };
 }
 function move(ev: PointerEvent) {
+  if (turning) {
+    // nothing happens until the pointer really moves, so a double click stays a double click
+    const [dx, dy] = [ev.clientX - turning.x, ev.clientY - turning.y];
+    if (dx || dy) turn(-dx * 0.01, dy * 0.01);
+    turning = { x: ev.clientX, y: ev.clientY };
+    return;
+  }
   const [x, y] = svgPoint(svg.value!, ev);
   if (erasing.value) return eraseAt(x, y);
   const d = drag.value;
@@ -74,6 +179,7 @@ function move(ev: PointerEvent) {
 }
 function up(ev: PointerEvent) {
   move(ev); // the release point counts even if no move event preceded it
+  if (turning) return cancel();
   const d = drag.value;
   if (!d && !erasing.value) return;
   if (d?.to) drawLine(d.from, d.to);
@@ -81,6 +187,7 @@ function up(ev: PointerEvent) {
   endStroke();
 }
 function cancel() {
+  turning = null;
   drag.value = null;
   erasing.value = false;
 }
@@ -91,9 +198,12 @@ function cancel() {
     ref="svg"
     :viewBox="VIEW_BOX"
     class="canvas"
-    :class="{ erase: tool === 'erase', locked: solved }"
+    :class="{ erase: tool === 'erase', locked: solved, spun }"
     role="application"
-    aria-label="等角點陣畫板"
+    :aria-label="solved ? '立體圖：拖曳或按方向鍵旋轉，點兩下或按 Home 還原' : '等角點陣畫板'"
+    :tabindex="solved ? 0 : -1"
+    @dblclick="goHome"
+    @keydown="key"
     @pointerdown.prevent="down"
     @pointermove="move"
     @pointerup="up"
@@ -101,16 +211,23 @@ function cancel() {
     @contextmenu.prevent
   >
     <polygon
-      v-for="(f, i) in faces"
+      v-for="(f, i) in spun ? [] : faces"
       :key="i"
       :points="f.points"
       :fill="`var(--${f.type})`"
       :stroke="`var(--${f.type})`"
       stroke-width=".02"
     />
-    <path :d="DOTS" stroke="var(--dot)" stroke-width=".1" stroke-linecap="round" fill="none" />
+    <path
+      class="flat"
+      :d="DOTS"
+      stroke="var(--dot)"
+      stroke-width=".1"
+      stroke-linecap="round"
+      fill="none"
+    />
     <!-- axes legend: its corner and three ends sit exactly on dots (corner = dot k1, m MY−1) -->
-    <g :transform="`translate(0,${MY / 2 - 1})`">
+    <g class="flat" :transform="`translate(0,${MY / 2 - 1})`">
       <path
         :d="`M${C} .5 L0 0 M${C} .5 L${2 * C} 0 M${C} .5 V-.5`"
         stroke="var(--muted)"
@@ -134,6 +251,7 @@ function cancel() {
     <line
       v-for="l in lines"
       :key="l.key"
+      class="flat"
       :x1="l.x1"
       :y1="l.y1"
       :x2="l.x2"
@@ -142,6 +260,15 @@ function cancel() {
       stroke-width=".085"
       stroke-linecap="round"
     />
+    <template v-for="(f, i) in spunFaces" :key="i">
+      <polygon
+        :points="f.points"
+        :fill="`var(--${f.type})`"
+        :stroke="`var(--${f.type})`"
+        stroke-width=".02"
+      />
+      <path :d="f.lines" stroke="var(--ink)" stroke-width=".085" stroke-linecap="round" />
+    </template>
     <template v-if="dragLine">
       <line
         v-if="dragLine.moved"
@@ -170,7 +297,22 @@ svg.erase {
   cursor: cell;
 }
 svg.locked {
-  cursor: default;
+  cursor: grab;
+}
+svg.locked:active {
+  cursor: grabbing;
+}
+/* what only holds from the board's own angle fades away while the solid is turned */
+.flat {
+  transition: opacity 0.25s;
+}
+.spun .flat {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flat {
+    transition: none;
+  }
 }
 text {
   font-family: var(--font-body);

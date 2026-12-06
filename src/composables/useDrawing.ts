@@ -8,6 +8,7 @@ import { say, sol } from "./useGame";
 const sheet = createLineSheet("draw", {
   diff: (mine) => diff(sol.value.segs, mine),
   answer: () => centred(sol.value.segs),
+  note: "拖曳可以旋轉，點兩下還原。",
 });
 
 function drawLine(from: Pt, to: Pt) {

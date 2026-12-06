@@ -18,6 +18,8 @@ interface Rules {
   diff(mine: Set<string>): { extra: Set<string>; missing: string[]; shift?: Pt };
   /** the answer as it should be drawn */
   answer(): { keys: string[]; shift?: Pt };
+  /** added to the messages of a solved or revealed sheet */
+  note?: string;
 }
 
 /** A sheet of drawn line segments with undo, saving, checking and hints: shared by draw and reverse play */
@@ -48,7 +50,7 @@ export function createLineSheet(name: Play, rules: Rules) {
     solved.value = true;
     marks.value = { shift: d.shift };
     markDone();
-    say("答對了！按 ▶ 挑戰下一題，或按「清空」再畫一次。", "good");
+    say("答對了！按 ▶ 挑戰下一題，或按「清空」再畫一次。" + (rules.note ?? ""), "good");
   }
 
   watch(
@@ -123,7 +125,7 @@ export function createLineSheet(name: Play, rules: Rules) {
       solved.value = true;
       marks.value = { shift: a.shift };
       // not saved: looking at the answer must not count as solving it after a reload
-      say("這是答案。按「清空」可以自己再畫一次。");
+      say("這是答案。按「清空」可以自己再畫一次。" + (rules.note ?? ""));
     },
   };
 }

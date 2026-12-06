@@ -1,9 +1,10 @@
 import { expect, test } from "vite-plus/test";
-import { centred, diff } from "./board";
+import { centred, diff, toScreen } from "./board";
 import { generate, puzzleFor } from "./generate";
-import { isoSolve } from "./iso";
+import { buildFaces, isoSolve } from "./iso";
 import { shiftKey, unitsBetween } from "./lattice";
 import { blank, topsVisible, trim } from "./model";
+import { camera, HOME, solidFaces } from "./solid";
 import { countSolutions } from "./solver";
 import { viewSolution, viewUnits } from "./viewDrawing";
 import { gridEdges, views, viewSig } from "./views";
@@ -103,4 +104,33 @@ test("the three plays never share a puzzle at the same level", () => {
       expect(new Set(shapes).size).toBe(3);
       expect(shapes[0]).toBe(JSON.stringify(generate(mode, level))); // draw keeps its puzzles
     }
+});
+
+test("the solid seen from the board's own angle is the isometric picture", () => {
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const home = camera(HOME.yaw, HOME.pitch);
+  const [X, Y] = home.flat([1, 2, 3]);
+  const [ex, ey] = toScreen(1 - 3, 2 + 3);
+  expect(X).toBeCloseTo(ex);
+  expect(Y).toBeCloseTo(ey);
+  // facing the viewer = exactly the faces the flat picture shows
+  for (let level = 1; level <= 6; level++) {
+    const m = generate("cube", level);
+    const facing = solidFaces(m).filter((f) => dot(f.n, home.toward) > 1e-6);
+    expect(facing).toHaveLength(buildFaces(m).length);
+  }
+  // two cubes side by side: 8 faces, and the seams between coplanar faces are not lines
+  const m = blank(2, 1);
+  m.h[0][0] = m.h[1][0] = 1;
+  const F = solidFaces(m);
+  expect(F).toHaveLength(8);
+  expect(F.reduce((n, f) => n + f.lines.length, 0)).toBe(26);
+  // a wedge: slope, full back side, two triangles
+  const w = blank(1, 1);
+  w.s[0][0] = "F";
+  expect(
+    solidFaces(w)
+      .map((f) => f.pts.length)
+      .sort((p, q) => p - q),
+  ).toEqual([3, 3, 4, 4]);
 });
