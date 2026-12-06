@@ -5,6 +5,7 @@ import ConfettiBurst from "./components/ConfettiBurst.vue";
 import DrawingBoard from "./components/DrawingBoard.vue";
 import PuzzleHeader from "./components/PuzzleHeader.vue";
 import SolidPanel from "./components/SolidPanel.vue";
+import UpdateToast from "./components/UpdateToast.vue";
 import ViewsBoard from "./components/ViewsBoard.vue";
 import ViewsPanel from "./components/ViewsPanel.vue";
 import { useGame } from "./composables/useGame";
@@ -17,6 +18,7 @@ const { play } = useGame();
   <div class="page">
     <PuzzleHeader />
     <ConfettiBurst />
+    <UpdateToast />
     <div class="main">
       <SolidPanel v-if="play === 'reverse'" />
       <ViewsPanel v-else />
