@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Box, ChevronRight, Eraser, Eye, Lightbulb, Pencil, RotateCcw, Undo2 } from "@lucide/vue";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useBuild } from "../composables/useBuild";
 import { useDrawing } from "../composables/useDrawing";
 import { useGame } from "../composables/useGame";
+import { compact } from "../composables/useMedia";
 import { useReverse } from "../composables/useReverse";
 import { t } from "../i18n";
 
@@ -13,6 +14,9 @@ const sheets = { draw: useDrawing(), reverse: useReverse(), build: useBuild() };
 const sheet = computed(() => sheets[play.value]);
 /** a solved board only offers "clear" */
 const locked = computed(() => sheet.value.solved.value);
+/** a message cut short to save room is read in full by tapping it; the next message starts short */
+const open = ref(false);
+watch(message, () => (open.value = false));
 </script>
 
 <template>
@@ -56,15 +60,32 @@ const locked = computed(() => sheet.value.solved.value);
       <RotateCcw :size="18" />
     </button>
     <span class="spacer"></span>
-    <button :disabled="locked" @click="sheet.hint()">
-      <Lightbulb :size="16" />{{ t("tools.hint") }}
+    <!-- short of room, the two helps are icons too -->
+    <button
+      :class="{ icon: compact }"
+      :disabled="locked"
+      :aria-label="compact ? t('tools.hint') : undefined"
+      :title="compact ? t('tools.hint') : undefined"
+      @click="sheet.hint()"
+    >
+      <Lightbulb :size="compact ? 18 : 16" /><template v-if="!compact">{{
+        t("tools.hint")
+      }}</template>
     </button>
-    <button :disabled="locked" @click="sheet.reveal()">
-      <Eye :size="16" />{{ t("tools.reveal") }}
+    <button
+      :class="{ icon: compact }"
+      :disabled="locked"
+      :aria-label="compact ? t('tools.reveal') : undefined"
+      :title="compact ? t('tools.reveal') : undefined"
+      @click="sheet.reveal()"
+    >
+      <Eye :size="compact ? 18 : 16" /><template v-if="!compact">{{ t("tools.reveal") }}</template>
     </button>
   </div>
   <div class="msg" :class="message.kind">
-    <span aria-live="polite">{{ message.text() }}</span>
+    <span aria-live="polite" class="text" :class="{ open }" @click="open = !open">{{
+      message.text()
+    }}</span>
     <!-- right under the thumb once a puzzle is solved, rather than up in the top bar -->
     <button v-if="locked" class="next" @click="nextLevel">
       {{ t("tools.next") }}<ChevronRight :size="16" />
@@ -123,24 +144,30 @@ const locked = computed(() => sheet.value.solved.value);
 .icon {
   min-width: 40px;
 }
-@media (max-width: 720px) {
+/* short of room: the message is cut to two lines (one when the phone lies on its side) */
+@media (max-width: 720px), (max-height: 500px) {
   .tools {
     gap: 5px;
     margin-top: 8px;
   }
-  /* six buttons must fit one row of a phone: the two helps show their label only */
-  .tools svg {
-    display: none;
-  }
-  .icon svg {
-    display: block;
-  }
   .msg {
+    --lines: 2;
     margin-top: 8px;
     padding: 6px 10px;
     font-size: 13px;
-    /* narrower lines: the longest messages take three */
-    min-height: calc(3lh + 14px);
+    min-height: calc(var(--lines) * 1lh + 14px);
+  }
+  .text:not(.open) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines);
+    line-clamp: var(--lines);
+    overflow: hidden;
+  }
+}
+@media (max-height: 500px) {
+  .msg {
+    --lines: 1;
   }
 }
 </style>

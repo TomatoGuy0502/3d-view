@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Contrast, Link } from "@lucide/vue";
-import { ref, useTemplateRef } from "vue";
+import { ref, useTemplateRef, watch } from "vue";
 import { say, slot, useGame } from "../composables/useGame";
+import { compact } from "../composables/useMedia";
 import { loadSave, type Solved } from "../game/storage";
 import { t } from "../i18n";
 import SettingsButton from "./SettingsButton.vue";
 
-/** The top bar: what to play (play + difficulty), which level, and the settings */
+/**
+ * The top bar: what to play (play + difficulty), which level, and the settings. When space is
+ * short (`compact`: a phone, either way up) play, difficulty and level share one button.
+ */
 const { play, mode, level, done, setPlay, setMode, setLevel, prevLevel, nextLevel } = useGame();
 const PLAYS = ["draw", "reverse", "build"] as const;
 /** how a solved puzzle is marked: alone, or with the answer shown */
@@ -17,8 +21,9 @@ const markName = (m: Solved) => t(m === 1 ? "header.solved" : "header.helped");
    run out, so it shows whole rows up to a little past the furthest one reached, and a button
    under them brings more. */
 const PER_ROW = 6;
-const dialog = useTemplateRef("dialog");
-const modeDialog = useTemplateRef("modeDialog");
+const menu = useTemplateRef("menu");
+/** what the dialog shows: play and difficulty, the levels, or both under the one compact button */
+const section = ref<"mode" | "levels" | "both">("both");
 const levels = ref<{ n: number; done: 0 | Solved }[]>([]);
 let solved: Record<string, Solved> = {};
 /** how many puzzles of this play and difficulty are solved, by mark */
@@ -28,7 +33,7 @@ function more(rows: number) {
   for (let n = levels.value.length + 1, end = n + rows * PER_ROW; n < end; n++)
     levels.value.push({ n, done: solved[slot(n)] ?? 0 });
 }
-function openLevels() {
+function fillLevels() {
   solved = loadSave().done ?? {};
   const prefix = slot(0).slice(0, -1);
   let top = level.value;
@@ -40,10 +45,16 @@ function openLevels() {
     }
   levels.value = [];
   more(Math.max(4, Math.ceil((top + 1) / PER_ROW) + 1));
-  dialog.value!.showModal();
 }
+function open(what: typeof section.value) {
+  section.value = what;
+  if (what !== "mode") fillLevels();
+  menu.value!.showModal();
+}
+// the levels listed are those of the play and difficulty on show, which can change while open
+watch([play, mode], () => menu.value?.open && section.value !== "mode" && fillLevels());
 async function copyLink() {
-  dialog.value!.close();
+  menu.value!.close();
   try {
     await navigator.clipboard.writeText(location.href);
     say(() => t("header.copied"), "good");
@@ -52,7 +63,7 @@ async function copyLink() {
   }
 }
 function pick(n: number) {
-  dialog.value!.close();
+  menu.value!.close();
   setLevel(n);
 }
 </script>
@@ -60,100 +71,132 @@ function pick(n: number) {
 <template>
   <header>
     <div class="bar">
-      <h1>{{ t("titleA") }}<span>{{ t("titleB") }}</span></h1>
       <button
-        class="mode"
+        v-if="compact"
+        class="menu"
         :title="t('header.gameMode')"
         aria-haspopup="dialog"
-        @click="modeDialog!.showModal()"
+        @click="open('both')"
       >
-        {{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}<ChevronDown :size="16" />
+        <span class="label"
+          >{{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }} ·
+          <span :class="{ done: done === 1, helped: done === 2 }"
+            >{{ t("header.level", { n: level })
+            }}<component :is="MARK[done]" v-if="done" :size="14" /></span
+        ></span>
+        <ChevronDown :size="16" />
       </button>
-      <div class="level">
-        <button :aria-label="t('header.prev')" :disabled="level <= 1" @click="prevLevel">
-          <ChevronLeft :size="18" />
-        </button>
+      <template v-else>
+        <h1>{{ t("titleA") }}<span>{{ t("titleB") }}</span></h1>
         <button
-          class="pick"
-          :class="{ done: done === 1, helped: done === 2 }"
-          :title="t('header.pick')"
+          class="mode"
+          :title="t('header.gameMode')"
           aria-haspopup="dialog"
-          @click="openLevels"
+          @click="open('mode')"
         >
-          {{ t("header.level", { n: level }) }}<component :is="MARK[done]" v-if="done" :size="15" />
+          {{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}<ChevronDown :size="16" />
         </button>
-        <button :aria-label="t('header.next')" @click="nextLevel">
-          <ChevronRight :size="18" />
-        </button>
-      </div>
+        <div class="level">
+          <button :aria-label="t('header.prev')" :disabled="level <= 1" @click="prevLevel">
+            <ChevronLeft :size="18" />
+          </button>
+          <button
+            class="pick"
+            :class="{ done: done === 1, helped: done === 2 }"
+            :title="t('header.pick')"
+            aria-haspopup="dialog"
+            @click="open('levels')"
+          >
+            {{ t("header.level", { n: level })
+            }}<component :is="MARK[done]" v-if="done" :size="15" />
+          </button>
+          <button :aria-label="t('header.next')" @click="nextLevel">
+            <ChevronRight :size="18" />
+          </button>
+        </div>
+      </template>
       <SettingsButton />
     </div>
     <!-- a click on the backdrop lands on the dialog itself -->
-    <dialog ref="modeDialog" :aria-label="t('header.gameMode')" @click.self="modeDialog!.close()">
-      <div class="modes">
-        <h2>{{ t("header.gameMode") }}</h2>
-        <!-- two separate choices, each under its own name: one play and one difficulty -->
-        <div class="field">
-          <span>{{ t("header.playGroup") }}</span>
-          <div class="group" role="group" :aria-label="t('header.playGroup')">
-            <button v-for="id in PLAYS" :key="id" :aria-pressed="play === id" @click="setPlay(id)">
-              {{ t(`play.${id}`) }}
+    <dialog
+      ref="menu"
+      :aria-label="t(section === 'levels' ? 'header.pick' : 'header.gameMode')"
+      @click.self="menu!.close()"
+    >
+      <div class="box">
+        <div class="body">
+          <template v-if="section !== 'levels'">
+            <h2>{{ t("header.gameMode") }}</h2>
+            <!-- two separate choices, each under its own name: one play and one difficulty -->
+            <div class="field">
+              <span>{{ t("header.playGroup") }}</span>
+              <div class="group" role="group" :aria-label="t('header.playGroup')">
+                <button
+                  v-for="id in PLAYS"
+                  :key="id"
+                  :aria-pressed="play === id"
+                  @click="setPlay(id)"
+                >
+                  {{ t(`play.${id}`) }}
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <span>{{ t("header.modeGroup") }}</span>
+              <div class="group two" role="group" :aria-label="t('header.modeGroup')">
+                <button :aria-pressed="mode === 'cube'" @click="setMode('cube')">
+                  {{ t("mode.cube") }}
+                </button>
+                <button
+                  :aria-pressed="mode === 'slope'"
+                  :disabled="play === 'build'"
+                  :title="play === 'build' ? t('header.cubesOnly') : undefined"
+                  @click="setMode('slope')"
+                >
+                  {{ t("mode.slope") }}
+                </button>
+              </div>
+            </div>
+          </template>
+          <div v-if="section !== 'mode'" class="levels">
+            <h2 v-if="section === 'levels'">{{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}</h2>
+            <!-- progress, and the key to the two marks -->
+            <p class="tally">
+              <span class="done"
+                ><Check :size="14" />{{ t("header.solvedCount", { n: tally[1] }) }}</span
+              >
+              <span class="helped"
+                ><Contrast :size="14" />{{ t("header.helpedCount", { n: tally[2] }) }}</span
+              >
+            </p>
+            <ol>
+              <li v-for="l in levels" :key="l.n">
+                <button
+                  :class="{ done: l.done === 1, helped: l.done === 2 }"
+                  :aria-current="l.n === level || undefined"
+                  :aria-label="
+                    l.done
+                      ? t('header.levelDone', { n: l.n, mark: markName(l.done) })
+                      : t('header.level', { n: l.n })
+                  "
+                  @click="pick(l.n)"
+                >
+                  {{ l.n }}<component :is="MARK[l.done]" v-if="l.done" class="mark" :size="11" />
+                </button>
+              </li>
+            </ol>
+            <button class="more" @click="more(4)">
+              {{ t("header.more") }}<ChevronDown :size="16" />
+            </button>
+            <button class="more" @click="copyLink">
+              <Link :size="16" />{{ t("header.copyLink", { n: level }) }}
             </button>
           </div>
         </div>
-        <div class="field">
-          <span>{{ t("header.modeGroup") }}</span>
-          <div class="group two" role="group" :aria-label="t('header.modeGroup')">
-            <button :aria-pressed="mode === 'cube'" @click="setMode('cube')">
-              {{ t("mode.cube") }}
-            </button>
-            <button
-              :aria-pressed="mode === 'slope'"
-              :disabled="play === 'build'"
-              :title="play === 'build' ? t('header.cubesOnly') : undefined"
-              @click="setMode('slope')"
-            >
-              {{ t("mode.slope") }}
-            </button>
-          </div>
+        <!-- outside the scrolling part, so it stays in reach under a long list of levels -->
+        <div v-if="section !== 'levels'" class="foot">
+          <button class="close" @click="menu!.close()">{{ t("settings.done") }}</button>
         </div>
-        <button class="close" @click="modeDialog!.close()">{{ t("settings.done") }}</button>
-      </div>
-    </dialog>
-    <dialog ref="dialog" :aria-label="t('header.pick')" @click.self="dialog!.close()">
-      <div class="levels">
-        <h2>{{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}</h2>
-        <!-- progress, and the key to the two marks -->
-        <p class="tally">
-          <span class="done"
-            ><Check :size="14" />{{ t("header.solvedCount", { n: tally[1] }) }}</span
-          >
-          <span class="helped"
-            ><Contrast :size="14" />{{ t("header.helpedCount", { n: tally[2] }) }}</span
-          >
-        </p>
-        <ol>
-          <li v-for="l in levels" :key="l.n">
-            <button
-              :class="{ done: l.done === 1, helped: l.done === 2 }"
-              :aria-current="l.n === level || undefined"
-              :aria-label="
-                l.done
-                  ? t('header.levelDone', { n: l.n, mark: markName(l.done) })
-                  : t('header.level', { n: l.n })
-              "
-              @click="pick(l.n)"
-            >
-              {{ l.n }}<component :is="MARK[l.done]" v-if="l.done" class="mark" :size="11" />
-            </button>
-          </li>
-        </ol>
-        <button class="more" @click="more(4)">
-          {{ t("header.more") }}<ChevronDown :size="16" />
-        </button>
-        <button class="more" @click="copyLink">
-          <Link :size="16" />{{ t("header.copyLink", { n: level }) }}
-        </button>
       </div>
     </dialog>
   </header>
@@ -203,21 +246,43 @@ h1 span {
   font-size: 13px;
   color: var(--muted);
 }
-.modes {
+.box {
+  width: min(356px, 92vw);
+  max-height: 80dvh;
+  display: flex;
+  flex-direction: column;
+}
+.body {
+  min-height: 0;
+  overflow-y: auto;
   padding: 16px;
-  width: min(340px, 86vw);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.modes h2 {
+.foot {
+  padding: 8px 16px 16px;
+}
+.foot button {
+  width: 100%;
+}
+h2 {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
   color: var(--muted);
 }
-.close {
-  margin-top: 6px;
+/* the one button of compact mode: where we are, and the way to everything else */
+.menu {
+  flex: 1;
+  min-width: 0;
+  max-width: 480px;
+  justify-content: space-between;
+}
+.menu .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .level {
   display: flex;
@@ -237,8 +302,6 @@ h1 span {
   color: var(--muted);
 }
 .levels {
-  padding: 16px;
-  max-height: 80dvh;
   display: flex;
   flex-direction: column;
 }
@@ -249,7 +312,8 @@ h1 span {
 .tally {
   margin: 0 0 12px;
   display: flex;
-  gap: 16px;
+  flex-direction: column;
+  gap: 4px;
   font-size: 13px;
 }
 .tally span {
@@ -258,19 +322,16 @@ h1 span {
   gap: 4px;
 }
 .levels h2 {
-  margin: 0 0 6px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
+  margin-bottom: 6px;
 }
 ol {
   list-style: none;
   margin: 0;
-  /* the grid scrolls once there are many rows; the padding keeps the current level's ring unclipped */
+  /* the dialog scrolls once there are many rows; the padding keeps the current level's ring unclipped */
   padding: 3px;
-  overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(6, 48px);
+  /* the columns share the dialog's width, so no empty strip is left beside them */
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
   font-family: var(--font-mono);
 }
@@ -290,27 +351,15 @@ ol button[aria-current] {
   top: 4px;
   right: 4px;
 }
-/* phone: title, level and settings on the first row, the two button groups on the second */
+@media (max-height: 500px) {
+  .bar {
+    padding-block: 6px;
+  }
+}
 @media (max-width: 720px) {
   .bar {
     padding: 8px 10px;
     gap: 6px 8px;
-  }
-  h1 {
-    font-size: 16px;
-  }
-  .level {
-    order: 1;
-    gap: 4px;
-  }
-  .pick {
-    min-width: 72px;
-  }
-  ol {
-    grid-template-columns: repeat(6, 42px);
-  }
-  .mode {
-    order: 2;
   }
 }
 </style>

@@ -152,7 +152,6 @@ select:focus-visible {
 }
 @media (max-width: 720px) {
   .gear {
-    order: 1;
     padding: 5px 8px;
   }
 }

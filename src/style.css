@@ -143,7 +143,14 @@ button[aria-pressed="true"] {
   }
 }
 
-/* modal dialogs: level overview, settings */
+/* a phone on its side has width to spare and no height: the same titles go */
+@media (max-height: 500px) {
+  .sheet > h2 {
+    display: none;
+  }
+}
+
+/* modal dialogs: game mode and levels, settings */
 dialog {
   padding: 0;
   border: 1px solid var(--rule);

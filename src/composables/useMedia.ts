@@ -8,6 +8,8 @@ function media(query: string) {
   return matches;
 }
 
+/** short of space in one direction: a phone, held either way up */
+export const compact = media("(max-width: 720px), (max-height: 500px)");
 /** phone-sized: panels stack, so the question panel is a short wide strip */
 export const narrow = media("(max-width: 720px)");
 /** enough room to show the rules without squeezing the diagrams */
