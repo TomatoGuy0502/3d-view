@@ -13,6 +13,7 @@ const sheet = createLineSheet("reverse", {
     missing: [...solution.value].filter((k) => !mine.has(k)),
   }),
   answer: () => ({ keys: [...solution.value] }),
+  note: "題目的立體圖可以拖曳旋轉，點兩下還原。",
   // the first puzzle shows how it is done
   trace: () => level.value === 1,
 });

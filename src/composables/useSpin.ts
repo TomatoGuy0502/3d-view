@@ -55,6 +55,7 @@ export function useSpin() {
 
   return {
     spun,
+    slide,
     goHome,
     /** back to the flat picture at once */
     reset() {
