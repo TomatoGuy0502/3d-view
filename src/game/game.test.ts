@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
-import { centred, diff, toScreen } from "./board";
+import { centred, diff, KX, MY, onBoard, toScreen } from "./board";
 import { generate, puzzleFor } from "./generate";
 import { buildFaces, isoSolve } from "./iso";
-import { shiftKey, unitsBetween } from "./lattice";
+import { segEnds, shiftKey, unitsBetween } from "./lattice";
 import { blank, topsVisible, trim } from "./model";
 import { camera, HOME, solidFaces } from "./solid";
 import { countSolutions } from "./solver";
@@ -133,4 +133,25 @@ test("the solid seen from the board's own angle is the isometric picture", () =>
       .map((f) => f.pts.length)
       .sort((p, q) => p - q),
   ).toEqual([3, 3, 4, 4]);
+});
+
+test("every drawing fits the dot board", () => {
+  // the board is only as large as the largest solid: 4×4 columns, 4 high
+  for (const mode of ["cube", "slope"] as const)
+    for (let level = 1; level <= 60; level++) {
+      const { keys } = centred(isoSolve(puzzleFor("draw", mode, level))!.segs);
+      for (const k of keys)
+        for (const [a, b] of segEnds(k)) {
+          expect(a + b).toBeGreaterThanOrEqual(0);
+          expect(a + b).toBeLessThanOrEqual(KX);
+          expect(a - b).toBeGreaterThanOrEqual(0);
+          expect(a - b).toBeLessThanOrEqual(MY);
+        }
+    }
+});
+
+test("a drawing off the board is moved back onto it", () => {
+  const far = ["9,-1,0", "10,-1,1"]; // columns 8 to 10 of the old, wider board
+  expect(onBoard(far)).toBe(false);
+  expect(onBoard(centred(new Set(far)).keys)).toBe(true);
 });

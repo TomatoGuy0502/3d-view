@@ -20,6 +20,8 @@ interface Rules {
   answer(): { keys: string[]; shift?: Pt };
   /** added to the message of a solved sheet */
   note?: string;
+  /** fixes up a saved drawing as it is loaded */
+  tidy?(keys: string[]): string[];
   /** a tracing puzzle: the whole answer stays on the sheet as dashed lines to draw over */
   trace?(): boolean;
 }
@@ -80,7 +82,8 @@ export function createLineSheet(name: Play, rules: Rules) {
     puzzle,
     () => {
       if (play.value !== name) return;
-      mine.value = new Set(loadSave().draw?.[slot()] ?? []);
+      const saved = loadSave().draw?.[slot()] ?? [];
+      mine.value = new Set(rules.tidy?.(saved) ?? saved);
       history = [];
       shown = false;
       touched();

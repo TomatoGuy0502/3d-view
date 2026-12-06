@@ -5,8 +5,8 @@ import type { Pt } from "./types";
    dots sit at columns k=a+b (0..KX) and half-rows m=a−b (0..MY) of equal parity. */
 
 export const C = Math.sqrt(3) / 2;
-export const KX = 10;
-export const MY = 20;
+export const KX = 8;
+export const MY = 16;
 
 export const toScreen = (a: number, b: number): Pt => [(a + b) * C, (a - b) / 2];
 const fromKM = (k: number, m: number): Pt => [(k + m) / 2, (k - m) / 2];
@@ -48,6 +48,12 @@ export function segmentNear(segs: Iterable<string>, x: number, y: number): strin
   return hit;
 }
 
+/** whether every segment lies on the dot board */
+export const onBoard = (segs: Iterable<string>): boolean =>
+  [...segs].every((k) =>
+    segEnds(k).every(([a, b]) => a + b >= 0 && a + b <= KX && a - b >= 0 && a - b <= MY),
+  );
+
 /** the solution placed mid-board; `shift` maps solution coordinates to board coordinates */
 export function centred(sol: Set<string>): { keys: string[]; shift: Pt } {
   const n = normalize(sol);
@@ -58,10 +64,19 @@ export function centred(sol: Set<string>): { keys: string[]; shift: Pt } {
       ks.push(a + b);
       ms.push(a - b);
     }
-  const kc = Math.round((KX - (Math.max(...ks) + Math.min(...ks))) / 2);
-  const mc = Math.round((MY - (Math.max(...ms) + Math.min(...ms))) / 2);
-  const da = Math.round((kc + mc) / 2);
-  const db = Math.round((kc - mc) / 2);
+  const [k0, k1, m0, m1] = [Math.min(...ks), Math.max(...ks), Math.min(...ms), Math.max(...ms)];
+  // the largest solids are exactly as wide or as tall as the board, so there is no slack for rounding
+  let kc = Math.round((KX - (k1 + k0)) / 2);
+  let mc = Math.round((MY - (m1 + m0)) / 2);
+  // a lattice shift needs both of the same parity: nudge whichever still has room on the board
+  if ((kc + mc) % 2) {
+    if (mc + 1 + m1 <= MY) mc++;
+    else if (mc - 1 + m0 >= 0) mc--;
+    else if (kc + 1 + k1 <= KX) kc++;
+    else kc--;
+  }
+  const da = (kc + mc) / 2;
+  const db = (kc - mc) / 2;
   return { keys: [...n.set].map((k) => shiftKey(k, da, db)), shift: [da - n.ma, db - n.mb] };
 }
 

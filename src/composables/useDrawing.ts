@@ -1,4 +1,4 @@
-import { centred, diff, segmentNear } from "../game/board";
+import { centred, diff, onBoard, segmentNear } from "../game/board";
 import { unitsBetween } from "../game/lattice";
 import type { Pt } from "../game/types";
 import { createLineSheet } from "./lineSheet";
@@ -8,6 +8,8 @@ import { level, say, sol } from "./useGame";
 const sheet = createLineSheet("draw", {
   diff: (mine) => diff(sol.value.segs, mine),
   answer: () => centred(sol.value.segs),
+  // a drawing saved when the board had more dots may hang over the edge: move it mid-board
+  tidy: (keys) => (onBoard(keys) ? keys : centred(new Set(keys)).keys),
   note: "拖曳可以旋轉，點兩下還原。",
   // the first puzzle shows how it is done
   trace: () => level.value === 1,
