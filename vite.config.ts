@@ -3,6 +3,8 @@ import { defineConfig, lazyPlugins } from "vite-plus";
 
 // https://vite.dev/config/
 export default defineConfig({
+  // relative asset paths: the build works under any path, such as GitHub Pages' /<repo>/
+  base: "./",
   staged: {
     "*": "vp check --fix",
   },
