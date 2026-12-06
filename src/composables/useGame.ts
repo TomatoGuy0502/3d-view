@@ -1,4 +1,5 @@
 import { ref, shallowRef } from "vue";
+import { t } from "../i18n";
 import { puzzleFor } from "../game/generate";
 import { isoSolve } from "../game/iso";
 import { loadSave, type Solved, updateSave } from "../game/storage";
@@ -7,18 +8,16 @@ import type { IsoSolution, Mode, Model, Play } from "../game/types";
 export type Tool = "draw" | "erase";
 export type MessageKind = "" | "good" | "bad";
 
-const INTRO: Record<Play, string> = {
-  draw: "按住從一個點拖到下一個點，經過就畫好，可以一筆連著畫；右鍵擦掉。畫在畫板哪個位置都可以，畫對了會自動過關。",
-  reverse: "看左邊的立體圖，在三個格子裡按住拖過一個個點，畫出上、前、右視圖，右鍵擦掉。",
-  build: "點地板或積木往上疊，右鍵拿掉，堆出符合三視圖的形狀。",
+const INTRO: Record<Play, () => string> = {
+  draw: () => t("msg.intro.draw"),
+  reverse: () => t("msg.intro.reverse"),
+  build: () => t("msg.intro.build"),
 };
 /** the first level of each play shows how it is done */
-const FIRST: Record<Play, string> = {
-  draw: "第 1 題是描線關：按住沿著綠色虛線拖過每個點，經過就畫好。描完對照左邊的三視圖，看每一面是怎麼畫出來的。",
-  reverse:
-    "第 1 題是描線關：按住沿著綠色虛線拖過每個點，把三個視圖描出來。描完對照左邊的立體圖，看每個方向看到的是哪些面。",
-  build:
-    "第 1 題是示範關：亮起來的格子上寫著還要疊幾塊，照著點。疊完看下面你堆出來的三視圖，和左邊的題目對一對。",
+const FIRST: Record<Play, () => string> = {
+  draw: () => t("msg.first.draw"),
+  reverse: () => t("msg.first.reverse"),
+  build: () => t("msg.first.build"),
 };
 const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
 
@@ -33,7 +32,8 @@ export const sol = shallowRef<IsoSolution>(undefined!);
 export const tool = ref<Tool>("draw");
 /** how the puzzle on screen was solved, 0 while it is not */
 export const done = ref<0 | Solved>(0);
-export const message = ref<{ text: string; kind: MessageKind }>({ text: "", kind: "" });
+/** `text` is made on every render, so the message follows a change of language */
+export const message = ref<{ text: () => string; kind: MessageKind }>({ text: () => "", kind: "" });
 
 /**
  * save key of the current puzzle; draw play keeps the POC's "mode:level".
@@ -43,7 +43,7 @@ export const slot = (n = level.value) =>
   (play.value === "draw" ? "" : play.value + "@") + mode.value + ":" + n;
 const savedLevel = (md: Mode) => loadSave().lv?.[md] ?? 1;
 
-export function say(text: string, kind: MessageKind = "") {
+export function say(text: () => string, kind: MessageKind = "") {
   message.value = { text, kind };
 }
 /** goes up each time the player solves a puzzle: the cue to celebrate */

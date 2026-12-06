@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RefreshCw, X } from "@lucide/vue";
 import { ref } from "vue";
+import { t } from "../i18n";
 
 /** A note at the bottom of the screen when a newer build is out than the one that is running */
 const stale = ref(false);
@@ -25,9 +26,11 @@ const reload = () => location.reload();
 
 <template>
   <div v-if="stale" class="toast" role="status">
-    <span>有新版本</span>
-    <button @click="reload"><RefreshCw :size="16" />重新整理</button>
-    <button aria-label="關閉" title="關閉" @click="stale = false"><X :size="16" /></button>
+    <span>{{ t("toast.newer") }}</span>
+    <button @click="reload"><RefreshCw :size="16" />{{ t("toast.reload") }}</button>
+    <button :aria-label="t('toast.close')" :title="t('toast.close')" @click="stale = false">
+      <X :size="16" />
+    </button>
   </div>
 </template>
 

@@ -8,6 +8,7 @@ import { toScreen } from "../game/board";
 import { segEnds } from "../game/lattice";
 import { maxTh } from "../game/model";
 import { solidFaces } from "../game/solid";
+import { t } from "../i18n";
 
 /** The puzzle as a shaded isometric picture (the question of reverse play) */
 const { sol, mode, puzzle } = useGame();
@@ -71,15 +72,13 @@ const lines = computed(() =>
 
 <template>
   <section class="sheet">
-    <h2>題目 · 立體圖</h2>
+    <h2>{{ t("panel.solid") }}</h2>
     <svg
       class="canvas"
       :class="{ turns: solved }"
       :viewBox="viewBox"
       :role="solved ? 'application' : 'img'"
-      :aria-label="
-        solved ? '立體圖：拖曳或按方向鍵旋轉，點兩下或按 Home 還原' : '從右前上方看到的立體圖'
-      "
+      :aria-label="t(solved ? 'aria.solidSpin' : 'aria.solidSeen')"
       :tabindex="solved ? 0 : -1"
       @keydown="solved && key($event)"
       @pointerdown="down"
@@ -117,13 +116,13 @@ const lines = computed(() =>
       </template>
     </svg>
     <details class="rules" :open="roomy">
-      <summary>規則</summary>
+      <summary>{{ t("panel.rules") }}</summary>
       <ul>
-        <li>左下那面是「前」，右下那面是「右」。</li>
-        <li>三個視圖都要畫：外框，加上表面有高低落差的每一條線。</li>
-        <li>上視圖的下緣是前面，右緣是右面。</li>
-        <li>看不到的地方沒有藏積木：每一疊的頂面都看得到。</li>
-        <li v-if="mode === 'slope'">斜坡從正面或側面看是一條 45° 斜線。</li>
+        <li>{{ t("rules.solidFrontRight") }}</li>
+        <li>{{ t("rules.drawAll") }}</li>
+        <li>{{ t("rules.topEdge") }}</li>
+        <li>{{ t("rules.hidden") }}</li>
+        <li v-if="mode === 'slope'">{{ t("rules.slopeLine") }}</li>
       </ul>
     </details>
   </section>

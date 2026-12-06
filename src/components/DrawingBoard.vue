@@ -10,6 +10,7 @@ import { segEnds, unitsBetween } from "../game/lattice";
 import { maxTh } from "../game/model";
 import { solidFaces } from "../game/solid";
 import type { Pt } from "../game/types";
+import { t } from "../i18n";
 
 const { sol, tool, puzzle, mode } = useGame();
 const { mine, solved, marks, beginStroke, endStroke, drawLine, eraseAt } = useDrawing();
@@ -19,9 +20,9 @@ const VIEW_BOX = `${-PAD} ${-PAD} ${KX * C + PAD * 2} ${MY / 2 + PAD * 2}`;
 let DOTS = "";
 for (let k = 0; k <= KX; k++) for (let m = k % 2; m <= MY; m += 2) DOTS += `M${k * C} ${m / 2}h0`;
 const LEGEND = [
-  ["前", C * 0.42, 0.62],
-  ["右", C * 1.58, 0.62],
-  ["上", C, -0.62],
+  ["front", C * 0.42, 0.62],
+  ["right", C * 1.58, 0.62],
+  ["top", C, -0.62],
 ] as const;
 
 const svg = useTemplateRef("svg");
@@ -133,7 +134,7 @@ function cancel() {
     class="canvas"
     :class="{ erase: tool === 'erase', locked: solved, spun }"
     role="application"
-    :aria-label="solved ? '立體圖：拖曳或按方向鍵旋轉，點兩下或按 Home 還原' : '等角點陣畫板'"
+    :aria-label="t(solved ? 'aria.solidSpin' : 'aria.dotBoard')"
     :tabindex="solved ? 0 : -1"
     @keydown="solved && key($event)"
     @pointerdown.prevent="down"
@@ -166,7 +167,9 @@ function cancel() {
         stroke-width=".04"
         fill="none"
       />
-      <text v-for="[s, x, y] in LEGEND" :key="s" :x="x" :y="y" text-anchor="middle">{{ s }}</text>
+      <text v-for="[s, x, y] in LEGEND" :key="s" :x="x" :y="y" text-anchor="middle">
+        {{ t(`face.${s}`) }}
+      </text>
     </g>
     <line
       v-for="g in ghosts"

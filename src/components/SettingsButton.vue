@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Download, Moon, Settings, Share, Sun, Trash2 } from "@lucide/vue";
 import { ref, useTemplateRef } from "vue";
+import { I18nT } from "vue-i18n";
 import { canBuzz, haptics } from "../composables/useHaptics";
 import { dark, toggleTheme } from "../composables/useTheme";
 import { updateSave } from "../game/storage";
+import { LANGUAGES, type Locale, locale, setLocale, t } from "../i18n";
 
 /** The gear in the top bar and the dialog it opens: what is set once, not per puzzle */
 const dialog = useTemplateRef("dialog");
@@ -28,7 +30,7 @@ async function install() {
 }
 
 function forget() {
-  if (!confirm("所有玩法的過關紀錄和畫到一半的題目都會清掉，不能復原。確定要重設嗎？")) return;
+  if (!confirm(t("settings.confirmReset"))) return;
   updateSave((s) => {
     delete s.done;
     delete s.draw;
@@ -48,41 +50,53 @@ const showSteps = iOS && !matchMedia("(display-mode: standalone)").matches;
 <template>
   <button
     class="gear"
-    aria-label="設定"
-    title="設定"
+    :aria-label="t('settings.title')"
+    :title="t('settings.title')"
     aria-haspopup="dialog"
     @click="dialog!.showModal()"
   >
     <Settings :size="18" />
   </button>
   <!-- a click on the backdrop lands on the dialog itself -->
-  <dialog ref="dialog" aria-label="設定" @click.self="dialog!.close()">
+  <dialog ref="dialog" :aria-label="t('settings.title')" @click.self="dialog!.close()">
     <div class="settings">
-      <h2>設定</h2>
+      <h2>{{ t("settings.title") }}</h2>
       <div class="row">
-        <span>主題</span>
+        <span>{{ t("settings.language") }}</span>
+        <select
+          :value="locale"
+          :aria-label="t('settings.language')"
+          @change="setLocale(($event.target as HTMLSelectElement).value as Locale)"
+        >
+          <option v-for="(name, id) in LANGUAGES" :key="id" :value="id">{{ name }}</option>
+        </select>
+      </div>
+      <div class="row">
+        <span>{{ t("settings.theme") }}</span>
         <button @click="toggleTheme">
-          <component :is="dark ? Moon : Sun" :size="16" />{{ dark ? "深色" : "淺色" }}
+          <component :is="dark ? Moon : Sun" :size="16" />{{
+            t(dark ? "settings.dark" : "settings.light")
+          }}
         </button>
       </div>
       <div v-if="canBuzz" class="row">
-        <span>畫到點、放積木時震動</span>
+        <span>{{ t("settings.haptics") }}</span>
         <button :aria-pressed="haptics" @click="haptics = !haptics">
-          {{ haptics ? "開" : "關" }}
+          {{ t(haptics ? "settings.on" : "settings.off") }}
         </button>
       </div>
       <div v-if="canInstall" class="row">
-        <span>放到主畫面，沒網路也能玩</span>
-        <button @click="install"><Download :size="16" />安裝</button>
+        <span>{{ t("settings.installLabel") }}</span>
+        <button @click="install"><Download :size="16" />{{ t("settings.install") }}</button>
       </div>
-      <p v-else-if="showSteps" class="steps">
-        想放到主畫面、沒網路也能玩：按瀏覽器的「分享」<Share :size="14" />，再選「加入主畫面」。
-      </p>
+      <I18nT v-else-if="showSteps" keypath="settings.steps" tag="p" class="steps">
+        <template #share><Share :size="14" /></template>
+      </I18nT>
       <div class="row">
-        <span>清掉所有過關紀錄</span>
-        <button @click="forget"><Trash2 :size="16" />重設進度</button>
+        <span>{{ t("settings.resetLabel") }}</span>
+        <button @click="forget"><Trash2 :size="16" />{{ t("settings.reset") }}</button>
       </div>
-      <button class="close" @click="dialog!.close()">完成</button>
+      <button class="close" @click="dialog!.close()">{{ t("settings.done") }}</button>
     </div>
   </dialog>
 </template>
@@ -110,6 +124,20 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   font-size: 14px;
+}
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 7px 10px;
+  min-height: 38px;
+  cursor: pointer;
+}
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .steps {
   margin: 0;

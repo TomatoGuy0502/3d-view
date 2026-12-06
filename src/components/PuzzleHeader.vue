@@ -3,24 +3,22 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Contrast, Link } from "@
 import { ref, useTemplateRef } from "vue";
 import { say, slot, useGame } from "../composables/useGame";
 import { loadSave, type Solved } from "../game/storage";
+import { t } from "../i18n";
 import SettingsButton from "./SettingsButton.vue";
 
 /** The top bar: what to play (play + difficulty), which level, and the settings */
 const { play, mode, level, done, setPlay, setMode, setLevel, prevLevel, nextLevel } = useGame();
-const PLAYS = [
-  ["draw", "畫立體圖"],
-  ["reverse", "畫三視圖"],
-  ["build", "堆積木"],
-] as const;
+const PLAYS = ["draw", "reverse", "build"] as const;
 /** how a solved puzzle is marked: alone, or with the answer shown */
 const MARK = { 1: Check, 2: Contrast } as const;
-const MARK_NAME = { 1: "已過關", 2: "看答案後完成" } as const;
+const markName = (m: Solved) => t(m === 1 ? "header.solved" : "header.helped");
 
 /* Level overview: the levels of this play and difficulty, solved ones ticked. Levels never
    run out, so it shows whole rows up to a little past the furthest one reached, and a button
    under them brings more. */
 const PER_ROW = 6;
 const dialog = useTemplateRef("dialog");
+const modeDialog = useTemplateRef("modeDialog");
 const levels = ref<{ n: number; done: 0 | Solved }[]>([]);
 let solved: Record<string, Solved> = {};
 /** how many puzzles of this play and difficulty are solved, by mark */
@@ -48,9 +46,9 @@ async function copyLink() {
   dialog.value!.close();
   try {
     await navigator.clipboard.writeText(location.href);
-    say("已複製這一題的連結，貼給別人就能打開同一題。", "good");
+    say(() => t("header.copied"), "good");
   } catch {
-    say("複製不了，請直接複製網址列的網址。", "bad");
+    say(() => t("header.copyFailed"), "bad");
   }
 }
 function pick(n: number) {
@@ -62,71 +60,99 @@ function pick(n: number) {
 <template>
   <header>
     <div class="bar">
-      <h1>三視圖<span>立體畫</span></h1>
-      <div class="group" role="group" aria-label="玩法">
-        <button
-          v-for="[id, label] in PLAYS"
-          :key="id"
-          :aria-pressed="play === id"
-          @click="setPlay(id)"
-        >
-          {{ label }}
-        </button>
-      </div>
-      <div class="group" role="group" aria-label="難度">
-        <button :aria-pressed="mode === 'cube'" @click="setMode('cube')">方塊</button>
-        <button
-          :aria-pressed="mode === 'slope'"
-          :disabled="play === 'build'"
-          :title="play === 'build' ? '堆積木只有方塊' : undefined"
-          @click="setMode('slope')"
-        >
-          斜坡
-        </button>
-      </div>
+      <h1>{{ t("titleA") }}<span>{{ t("titleB") }}</span></h1>
+      <button
+        class="mode"
+        :title="t('header.gameMode')"
+        aria-haspopup="dialog"
+        @click="modeDialog!.showModal()"
+      >
+        {{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}<ChevronDown :size="16" />
+      </button>
       <div class="level">
-        <button aria-label="上一題" :disabled="level <= 1" @click="prevLevel">
+        <button :aria-label="t('header.prev')" :disabled="level <= 1" @click="prevLevel">
           <ChevronLeft :size="18" />
         </button>
         <button
           class="pick"
           :class="{ done: done === 1, helped: done === 2 }"
-          title="選關"
+          :title="t('header.pick')"
           aria-haspopup="dialog"
           @click="openLevels"
         >
-          第 {{ level }} 題<component :is="MARK[done]" v-if="done" :size="15" />
+          {{ t("header.level", { n: level }) }}<component :is="MARK[done]" v-if="done" :size="15" />
         </button>
-        <button aria-label="下一題" @click="nextLevel"><ChevronRight :size="18" /></button>
+        <button :aria-label="t('header.next')" @click="nextLevel">
+          <ChevronRight :size="18" />
+        </button>
       </div>
       <SettingsButton />
     </div>
     <!-- a click on the backdrop lands on the dialog itself -->
-    <dialog ref="dialog" aria-label="選關" @click.self="dialog!.close()">
+    <dialog ref="modeDialog" :aria-label="t('header.gameMode')" @click.self="modeDialog!.close()">
+      <div class="modes">
+        <h2>{{ t("header.gameMode") }}</h2>
+        <!-- two separate choices, each under its own name: one play and one difficulty -->
+        <div class="field">
+          <span>{{ t("header.playGroup") }}</span>
+          <div class="group" role="group" :aria-label="t('header.playGroup')">
+            <button v-for="id in PLAYS" :key="id" :aria-pressed="play === id" @click="setPlay(id)">
+              {{ t(`play.${id}`) }}
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <span>{{ t("header.modeGroup") }}</span>
+          <div class="group two" role="group" :aria-label="t('header.modeGroup')">
+            <button :aria-pressed="mode === 'cube'" @click="setMode('cube')">
+              {{ t("mode.cube") }}
+            </button>
+            <button
+              :aria-pressed="mode === 'slope'"
+              :disabled="play === 'build'"
+              :title="play === 'build' ? t('header.cubesOnly') : undefined"
+              @click="setMode('slope')"
+            >
+              {{ t("mode.slope") }}
+            </button>
+          </div>
+        </div>
+        <button class="close" @click="modeDialog!.close()">{{ t("settings.done") }}</button>
+      </div>
+    </dialog>
+    <dialog ref="dialog" :aria-label="t('header.pick')" @click.self="dialog!.close()">
       <div class="levels">
-        <h2>
-          {{ PLAYS.find((p) => p[0] === play)![1] }} · {{ mode === "cube" ? "方塊" : "斜坡" }}
-        </h2>
+        <h2>{{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}</h2>
         <!-- progress, and the key to the two marks -->
         <p class="tally">
-          <span class="done"><Check :size="14" />自己解出 {{ tally[1] }} 題</span>
-          <span class="helped"><Contrast :size="14" />看答案後完成 {{ tally[2] }} 題</span>
+          <span class="done"
+            ><Check :size="14" />{{ t("header.solvedCount", { n: tally[1] }) }}</span
+          >
+          <span class="helped"
+            ><Contrast :size="14" />{{ t("header.helpedCount", { n: tally[2] }) }}</span
+          >
         </p>
         <ol>
           <li v-for="l in levels" :key="l.n">
             <button
               :class="{ done: l.done === 1, helped: l.done === 2 }"
               :aria-current="l.n === level || undefined"
-              :aria-label="`第 ${l.n} 題${l.done ? '，' + MARK_NAME[l.done] : ''}`"
+              :aria-label="
+                l.done
+                  ? t('header.levelDone', { n: l.n, mark: markName(l.done) })
+                  : t('header.level', { n: l.n })
+              "
               @click="pick(l.n)"
             >
               {{ l.n }}<component :is="MARK[l.done]" v-if="l.done" class="mark" :size="11" />
             </button>
           </li>
         </ol>
-        <button class="more" @click="more(4)">更多題目<ChevronDown :size="16" /></button>
+        <button class="more" @click="more(4)">
+          {{ t("header.more") }}<ChevronDown :size="16" />
+        </button>
         <button class="more" @click="copyLink">
-          <Link :size="16" />複製第 {{ level }} 題的連結
+          <Link :size="16" />{{ t("header.copyLink", { n: level }) }}
         </button>
       </div>
     </dialog>
@@ -162,9 +188,36 @@ h1 span {
   background: var(--accent-soft);
   color: var(--accent);
 }
+/* the plays stack, one per row; the two difficulties share a row */
 .group {
-  display: flex;
+  display: grid;
   gap: 6px;
+}
+.group.two {
+  grid-template-columns: 1fr 1fr;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.modes {
+  padding: 16px;
+  width: min(340px, 86vw);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modes h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.close {
+  margin-top: 6px;
 }
 .level {
   display: flex;
@@ -256,9 +309,8 @@ ol button[aria-current] {
   ol {
     grid-template-columns: repeat(6, 42px);
   }
-  .group {
+  .mode {
     order: 2;
-    gap: 4px;
   }
 }
 </style>

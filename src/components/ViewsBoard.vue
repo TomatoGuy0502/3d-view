@@ -8,6 +8,7 @@ import type { Pt } from "../game/types";
 import { parseViewSeg, VIEW_NAMES, type ViewName, viewUnits } from "../game/viewDrawing";
 import { views } from "../game/views";
 import { viewsLayout } from "../game/viewsLayout";
+import { t } from "../i18n";
 
 /** Three dot grids of the right size; the player drags between dots to draw each view */
 const { puzzle, mode, tool } = useGame();
@@ -19,11 +20,11 @@ const grids = computed(() =>
   VIEW_NAMES.map((name) => {
     const cols = v.value[name].length;
     const rows = v.value[name][0].length;
-    const { ox, oy, label } = at.value[name];
+    const { ox, oy } = at.value[name];
     let dots = "";
     for (let i = 0; i <= cols; i++)
       for (let j = 0; j <= rows; j++) dots += `M${ox + i} ${oy + j}h0`;
-    return { name, cols, rows, ox, oy, label, dots };
+    return { name, cols, rows, ox, oy, dots };
   }),
 );
 const grid = (name: ViewName) => grids.value.find((g) => g.name === name)!;
@@ -124,7 +125,7 @@ function cancel() {
     class="canvas"
     :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
-    aria-label="三視圖畫板"
+    :aria-label="t('aria.viewsBoard')"
     @pointerdown.prevent="down"
     @pointermove="move"
     @pointerup="up"
@@ -143,7 +144,7 @@ function cancel() {
       />
       <path :d="g.dots" stroke="var(--dot)" stroke-width=".12" stroke-linecap="round" fill="none" />
       <text :x="g.ox + g.cols / 2" :y="g.oy + g.rows + 0.5" text-anchor="middle">
-        {{ g.label }}
+        {{ t(`view.${g.name}`) }}
       </text>
     </g>
     <line

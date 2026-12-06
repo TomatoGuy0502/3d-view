@@ -9,6 +9,7 @@ import UpdateToast from "./components/UpdateToast.vue";
 import ViewsBoard from "./components/ViewsBoard.vue";
 import ViewsPanel from "./components/ViewsPanel.vue";
 import { useGame } from "./composables/useGame";
+import { t } from "./i18n";
 
 const { play } = useGame();
 </script>
@@ -24,15 +25,15 @@ const { play } = useGame();
       <ViewsPanel v-else />
       <section class="sheet">
         <template v-if="play === 'draw'">
-          <h2>畫板 · 畫出斜上方看到的樣子</h2>
+          <h2>{{ t("panel.boardDraw") }}</h2>
           <DrawingBoard />
         </template>
         <template v-else-if="play === 'reverse'">
-          <h2>畫板 · 畫出三個方向看到的樣子</h2>
+          <h2>{{ t("panel.boardReverse") }}</h2>
           <ViewsBoard />
         </template>
         <template v-else>
-          <h2>地板 · 點一下放一塊積木</h2>
+          <h2>{{ t("panel.boardBuild") }}</h2>
           <BuildBoard />
         </template>
         <BoardTools />

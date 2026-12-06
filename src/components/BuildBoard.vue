@@ -8,6 +8,7 @@ import { C, toScreen } from "../game/board";
 import { buildFaces } from "../game/iso";
 import { solidFaces } from "../game/solid";
 import type { Pt } from "../game/types";
+import { t } from "../i18n";
 import ThreeViews from "./ThreeViews.vue";
 
 /** Isometric floor: click a tile or any face of a stack to add (or remove) a cube on it */
@@ -33,8 +34,8 @@ for (let x = 0; x < FLOOR; x++)
   }
 // where the floor's two labels stand, as points on the floor
 const LABELS: [string, number, number][] = [
-  ["前", 2.35, -0.75],
-  ["右", FLOOR + 0.75, FLOOR - 2.35],
+  ["front", 2.35, -0.75],
+  ["right", FLOOR + 0.75, FLOOR - 2.35],
 ];
 
 const faces = computed(() =>
@@ -94,7 +95,7 @@ const turned = computed(() => {
     labels: LABELS.map(([s, x, y]) => ({ s, at: xy([x, y, 0]) })),
   };
 });
-const VIEW_LABELS = ["上", "前", "右"];
+const VIEW_LABELS = ["top", "front", "right"];
 </script>
 
 <template>
@@ -104,7 +105,7 @@ const VIEW_LABELS = ["上", "前", "右"];
     class="canvas"
     :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
-    :aria-label="solved ? '堆好的積木：拖曳或按方向鍵旋轉，點兩下或按 Home 還原' : '積木地板'"
+    :aria-label="t(solved ? 'aria.buildSpin' : 'aria.floor')"
     :tabindex="solved ? 0 : -1"
     @pointerdown="down"
     @pointermove="drag"
@@ -122,7 +123,9 @@ const VIEW_LABELS = ["上", "前", "右"];
         :points="f.points"
         :fill="`var(--${f.type})`"
       />
-      <text v-for="l in turned.labels" :key="l.s" :x="l.at[0]" :y="l.at[1]">{{ l.s }}</text>
+      <text v-for="l in turned.labels" :key="l.s" :x="l.at[0]" :y="l.at[1]">
+        {{ t(`face.${l.s}`) }}
+      </text>
     </template>
     <template v-else>
       <polygon
@@ -145,7 +148,7 @@ const VIEW_LABELS = ["上", "前", "右"];
         @contextmenu="tap(f.x, f.y, true)"
       />
       <text v-for="[s, x, y] in LABELS" :key="s" :x="toScreen(x, y)[0]" :y="toScreen(x, y)[1]">
-        {{ s }}
+        {{ t(`face.${s}`) }}
       </text>
       <text
         v-for="g in wanted"
@@ -161,15 +164,15 @@ const VIEW_LABELS = ["上", "前", "右"];
   </svg>
   <div class="mine">
     <h2>
-      你堆出來的三視圖
+      {{ t("panel.mine") }}
       <template v-if="built">
         <span v-for="(ok, i) in matches" :key="i" :class="ok ? 'good' : 'bad'">
-          {{ VIEW_LABELS[i] }}<component :is="ok ? Check : X" :size="13" />
+          {{ t(`face.${VIEW_LABELS[i]}`) }}<component :is="ok ? Check : X" :size="13" />
         </span>
       </template>
     </h2>
     <ThreeViews v-if="built" :model="built" row />
-    <div v-else class="canvas empty">還沒放積木</div>
+    <div v-else class="canvas empty">{{ t("panel.empty") }}</div>
   </div>
 </template>
 

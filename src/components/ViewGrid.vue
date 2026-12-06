@@ -2,9 +2,10 @@
 import { computed } from "vue";
 import type { Grid } from "../game/types";
 import { gridEdges } from "../game/views";
+import { t } from "../i18n";
 
 /** One orthographic view, drawn in grid units with its bottom-left cell at (ox, oy + rows) */
-const props = defineProps<{ grid: Grid; ox: number; oy: number; label: string }>();
+const props = defineProps<{ grid: Grid; ox: number; oy: number; view: string }>();
 
 const rows = computed(() => props.grid[0].length);
 const Y = (j: number) => props.oy + rows.value - j;
@@ -46,7 +47,9 @@ const edges = computed(() =>
       stroke-width=".03"
     />
     <path :d="edges" fill="none" stroke="var(--ink)" stroke-width=".07" stroke-linecap="round" />
-    <text :x="ox + grid.length / 2" :y="oy + rows + 0.5" text-anchor="middle">{{ label }}</text>
+    <text :x="ox + grid.length / 2" :y="oy + rows + 0.5" text-anchor="middle">{{
+      t(`view.${view}`)
+    }}</text>
   </g>
 </template>
 

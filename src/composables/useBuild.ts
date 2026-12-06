@@ -3,6 +3,7 @@ import { blank, trim } from "../game/model";
 import { loadSave, updateSave } from "../game/storage";
 import type { Model } from "../game/types";
 import { gridEdges, views } from "../game/views";
+import { t } from "../i18n";
 import { level, markDone, play, puzzle, say, slot, tool } from "./useGame";
 import { buzz } from "./useHaptics";
 
@@ -67,7 +68,7 @@ function settle(cheer = true) {
   solved.value = matches.value.every(Boolean);
   if (!solved.value) return;
   markDone(cheer, shown.value);
-  say("答對了！按「清空」可以再堆一次。拖曳可以旋轉，點兩下還原。", "good");
+  say(() => t("msg.solvedBuild"), "good");
 }
 
 watch(
@@ -92,7 +93,7 @@ function tap(x: number, y: number, remove = tool.value === "erase") {
     pushHistory();
     heights.value[x][y]--;
   } else {
-    if (h >= MAX_HEIGHT) return say(`一疊最多 ${MAX_HEIGHT} 塊。`, "bad");
+    if (h >= MAX_HEIGHT) return say(() => t("msg.maxHeight", { n: MAX_HEIGHT }), "bad");
     pushHistory();
     heights.value[x][y]++;
     dropped.value = { x, y, z: h };
@@ -116,20 +117,26 @@ function clear() {
   shown.value = false;
   solved.value = false;
   save();
-  say("已清空。按「復原」可以拿回來。");
+  say(() => t("msg.cleared"));
 }
 function hint() {
-  if (!built.value) return say("先點地板放幾塊積木。");
-  const names = ["上視圖", "前視圖", "右視圖"];
+  if (!built.value) return say(() => t("msg.placeFirst"));
+  const names = ["top", "front", "side"] as const;
   const ok = names.filter((_, i) => matches.value[i]);
   const bad = names.filter((_, i) => !matches.value[i]);
-  say(`還不一樣：${bad.join("、")}。` + (ok.length ? `已經對了：${ok.join("、")}。` : ""), "bad");
+  const list = (a: readonly string[]) => a.map((n) => t(`view.${n}`)).join(t("msg.sep"));
+  say(
+    () =>
+      t("msg.stillDifferent", { views: list(bad) }) +
+      (ok.length ? t("msg.alreadyRight", { views: list(ok) }) : ""),
+    "bad",
+  );
 }
 /** shows the answer on the floor without touching the stacks; building it is still up to the player */
 function reveal() {
   if (solved.value) return;
   shown.value = true;
-  say("亮起來的格子上寫著還要疊幾塊，紅色負數是要拿掉幾塊。照著堆完就過關。");
+  say(() => t("msg.revealBuild"));
 }
 
 export const useBuild = () => ({

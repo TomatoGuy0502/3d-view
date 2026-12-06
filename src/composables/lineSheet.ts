@@ -1,6 +1,7 @@
 import { ref, shallowRef, watch } from "vue";
 import { loadSave, updateSave } from "../game/storage";
 import type { Play, Pt } from "../game/types";
+import { t } from "../i18n";
 import { markDone, play, puzzle, say, slot } from "./useGame";
 
 /** Feedback painted on the sheet; cleared as soon as the player draws again */
@@ -19,7 +20,7 @@ interface Rules {
   /** the answer as it should be drawn */
   answer(): { keys: string[]; shift?: Pt };
   /** added to the message of a solved sheet */
-  note?: string;
+  note?: () => string;
   /** fixes up a saved drawing as it is loaded */
   tidy?(keys: string[]): string[];
   /** a tracing puzzle: the whole answer stays on the sheet as dashed lines to draw over */
@@ -75,7 +76,7 @@ export function createLineSheet(name: Play, rules: Rules) {
     solved.value = true;
     marks.value = { shift: d.shift };
     markDone(cheer, shown);
-    say("答對了！按「清空」可以再畫一次。" + (rules.note ?? ""), "good");
+    say(() => t("msg.solvedSheet", { note: rules.note?.() ?? "" }), "good");
   }
 
   watch(
@@ -131,25 +132,23 @@ export function createLineSheet(name: Play, rules: Rules) {
       shown = false;
       touched();
       save();
-      say("已清空。按「復原」可以拿回來。");
+      say(() => t("msg.cleared"));
     },
     hint() {
       if (!mine.value.size) {
         marks.value = { ghost: [rules.answer().keys[0]] };
-        return say("從這段虛線開始畫。");
+        return say(() => t("msg.startHere"));
       }
       const d = rules.diff(mine.value);
       marks.value = { extra: d.extra, ghost: d.missing.slice(0, 1) };
-      say(
-        `紅色是多畫的 ${d.extra.size} 段；綠色虛線是缺的其中一段（共缺 ${d.missing.length} 段）。`,
-      );
+      say(() => t("msg.sheetHint", { extra: d.extra.size, missing: d.missing.length }));
     },
     /** shows the answer over the drawing without changing it; drawing it is still up to the player */
     reveal() {
       if (solved.value) return;
       shown = true;
       marks.value = answer();
-      say("綠色虛線是答案，紅色是多畫的。照著畫完就過關。");
+      say(() => t("msg.revealSheet"));
     },
   };
 }

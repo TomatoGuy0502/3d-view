@@ -5,6 +5,7 @@ import { useBuild } from "../composables/useBuild";
 import { useDrawing } from "../composables/useDrawing";
 import { useGame } from "../composables/useGame";
 import { useReverse } from "../composables/useReverse";
+import { t } from "../i18n";
 
 /** One toolbar for whichever play is active: every play offers the same four actions */
 const { play, tool, message, nextLevel } = useGame();
@@ -16,33 +17,58 @@ const locked = computed(() => sheet.value.solved.value);
 
 <template>
   <div class="tools">
-    <!-- the four on the left are icons alone on a phone; their labels stay for screen readers -->
-    <button class="icon" :aria-pressed="tool === 'draw'" :disabled="locked" @click="tool = 'draw'">
-      <component :is="play === 'build' ? Box : Pencil" :size="16" />
-      <span>{{ play === "build" ? "放積木" : "畫線" }}</span>
+    <!-- the four on the left are icons alone: the name is the tooltip and what screen readers read -->
+    <button
+      class="icon"
+      :aria-pressed="tool === 'draw'"
+      :disabled="locked"
+      :aria-label="t(play === 'build' ? 'tools.place' : 'tools.line')"
+      :title="t(play === 'build' ? 'tools.place' : 'tools.line')"
+      @click="tool = 'draw'"
+    >
+      <component :is="play === 'build' ? Box : Pencil" :size="18" />
     </button>
     <button
       class="icon"
       :aria-pressed="tool === 'erase'"
       :disabled="locked"
-      title="按滑鼠右鍵也可以擦掉"
+      :aria-label="t(play === 'build' ? 'tools.take' : 'tools.eraser')"
+      :title="`${t(play === 'build' ? 'tools.take' : 'tools.eraser')} · ${t('tools.eraseHint')}`"
       @click="tool = 'erase'"
     >
-      <Eraser :size="16" />
-      <span>{{ play === "build" ? "拿掉" : "橡皮擦" }}</span>
+      <Eraser :size="18" />
     </button>
-    <button class="icon" :disabled="locked" @click="sheet.undo()">
-      <Undo2 :size="16" /><span>復原</span>
+    <button
+      class="icon"
+      :disabled="locked"
+      :aria-label="t('tools.undo')"
+      :title="t('tools.undo')"
+      @click="sheet.undo()"
+    >
+      <Undo2 :size="18" />
     </button>
-    <button class="icon" @click="sheet.clear()"><RotateCcw :size="16" /><span>清空</span></button>
+    <button
+      class="icon"
+      :aria-label="t('tools.clear')"
+      :title="t('tools.clear')"
+      @click="sheet.clear()"
+    >
+      <RotateCcw :size="18" />
+    </button>
     <span class="spacer"></span>
-    <button :disabled="locked" @click="sheet.hint()"><Lightbulb :size="16" />提示</button>
-    <button :disabled="locked" @click="sheet.reveal()"><Eye :size="16" />看答案</button>
+    <button :disabled="locked" @click="sheet.hint()">
+      <Lightbulb :size="16" />{{ t("tools.hint") }}
+    </button>
+    <button :disabled="locked" @click="sheet.reveal()">
+      <Eye :size="16" />{{ t("tools.reveal") }}
+    </button>
   </div>
   <div class="msg" :class="message.kind">
-    <span aria-live="polite">{{ message.text }}</span>
+    <span aria-live="polite">{{ message.text() }}</span>
     <!-- right under the thumb once a puzzle is solved, rather than up in the top bar -->
-    <button v-if="locked" class="next" @click="nextLevel">下一題<ChevronRight :size="16" /></button>
+    <button v-if="locked" class="next" @click="nextLevel">
+      {{ t("tools.next") }}<ChevronRight :size="16" />
+    </button>
   </div>
 </template>
 
@@ -87,38 +113,27 @@ const locked = computed(() => sheet.value.solved.value);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-/* six buttons with icons fit the panel's one row only with a little less padding */
+/* six buttons fit the panel's one row only with a little less padding */
 @media (min-width: 721px) {
   .tools button {
     padding-inline: 10px;
   }
+}
+/* icon-only tools: a square target on every screen */
+.icon {
+  min-width: 40px;
 }
 @media (max-width: 720px) {
   .tools {
     gap: 5px;
     margin-top: 8px;
   }
-  /* six buttons must fit one row of a phone: the four tools show their icon only (the label
-     is hidden from sight, not from screen readers), the two helps their label only */
+  /* six buttons must fit one row of a phone: the two helps show their label only */
   .tools svg {
     display: none;
   }
   .icon svg {
     display: block;
-    width: 18px;
-    height: 18px;
-  }
-  .icon span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .icon {
-    position: relative;
-    min-width: 40px;
   }
   .msg {
     margin-top: 8px;
