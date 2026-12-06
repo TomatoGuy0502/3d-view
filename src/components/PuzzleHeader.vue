@@ -22,6 +22,8 @@ const PER_ROW = 6;
 const dialog = useTemplateRef("dialog");
 const levels = ref<{ n: number; done: 0 | Solved }[]>([]);
 let solved: Record<string, Solved> = {};
+/** how many puzzles of this play and difficulty are solved, by mark */
+const tally = ref({ 1: 0, 2: 0 });
 /** show `rows` more rows of levels */
 function more(rows: number) {
   for (let n = levels.value.length + 1, end = n + rows * PER_ROW; n < end; n++)
@@ -31,8 +33,12 @@ function openLevels() {
   solved = loadSave().done ?? {};
   const prefix = slot(0).slice(0, -1);
   let top = level.value;
+  tally.value = { 1: 0, 2: 0 };
   for (const k in solved)
-    if (k.startsWith(prefix)) top = Math.max(top, Number(k.slice(prefix.length)));
+    if (k.startsWith(prefix)) {
+      top = Math.max(top, Number(k.slice(prefix.length)));
+      tally.value[solved[k]]++;
+    }
   levels.value = [];
   more(Math.max(4, Math.ceil((top + 1) / PER_ROW) + 1));
   dialog.value!.showModal();
@@ -121,6 +127,11 @@ function pick(n: number) {
         <h2>
           {{ PLAYS.find((p) => p[0] === play)![1] }} · {{ mode === "cube" ? "方塊" : "斜坡" }}
         </h2>
+        <!-- progress, and the key to the two marks -->
+        <p class="tally">
+          <span class="done">{{ MARK[1] }} 自己解出 {{ tally[1] }} 題</span>
+          <span class="helped">{{ MARK[2] }} 看答案後完成 {{ tally[2] }} 題</span>
+        </p>
         <ol>
           <li v-for="l in levels" :key="l.n">
             <button
@@ -210,8 +221,14 @@ dialog::backdrop {
   margin-top: 10px;
   color: var(--muted);
 }
-.levels h2 {
+.tally {
   margin: 0 0 12px;
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+}
+.levels h2 {
+  margin: 0 0 6px;
   font-size: 14px;
   font-weight: 500;
   color: var(--muted);
