@@ -9,9 +9,9 @@ export type Tool = "draw" | "erase";
 export type MessageKind = "" | "good" | "bad";
 
 const INTRO: Record<Play, string> = {
-  draw: "在兩個點之間拖曳畫線。畫在畫板哪個位置都可以。",
-  reverse: "看左邊的立體圖，在三個格子裡拖曳，畫出上、前、右視圖的線。",
-  build: "點地板或積木往上疊，堆出符合三視圖的形狀。",
+  draw: "在兩個點之間拖曳畫線，右鍵擦掉。畫在畫板哪個位置都可以，畫對了會自動過關。",
+  reverse: "看左邊的立體圖，在三個格子裡拖曳畫出上、前、右視圖，右鍵擦掉。",
+  build: "點地板或積木往上疊，右鍵拿掉，堆出符合三視圖的形狀。",
 };
 const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
 

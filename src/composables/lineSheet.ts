@@ -40,6 +40,17 @@ export function createLineSheet(name: Play, rules: Rules) {
     solved.value = false;
   }
 
+  /** called after every change: a correct sheet is accepted at once and locks until cleared */
+  function settle() {
+    if (!mine.value.size) return;
+    const d = rules.diff(mine.value);
+    if (d.extra.size || d.missing.length) return;
+    solved.value = true;
+    marks.value = { shift: d.shift };
+    markDone();
+    say("答對了！按 ▶ 挑戰下一題，或按「清空」再畫一次。", "good");
+  }
+
   watch(
     puzzle,
     () => {
@@ -47,6 +58,7 @@ export function createLineSheet(name: Play, rules: Rules) {
       mine.value = new Set(loadSave().draw?.[slot()] ?? []);
       history = [];
       touched();
+      settle();
     },
     { immediate: true },
   );
@@ -54,13 +66,17 @@ export function createLineSheet(name: Play, rules: Rules) {
   return {
     mine,
     marks,
+    /** true once correct or revealed: the board takes no input until cleared */
     solved,
     /** call on pointer down: a new stroke invalidates old feedback and gets one undo step */
     beginStroke() {
       touched();
       strokeSaved = false;
     },
-    endStroke: save,
+    endStroke() {
+      save();
+      settle();
+    },
     add(units: string[]) {
       pushHistory();
       for (const k of units) mine.value.add(k);
@@ -79,6 +95,7 @@ export function createLineSheet(name: Play, rules: Rules) {
       mine.value = new Set(prev);
       touched();
       save();
+      settle();
     },
     clear() {
       if (!mine.value.size) return;
@@ -88,22 +105,6 @@ export function createLineSheet(name: Play, rules: Rules) {
       save();
       say("已清空。按「復原」可以拿回來。");
     },
-    check() {
-      if (!mine.value.size) return say("還是空的，先畫幾條線再對答案。", "bad");
-      const d = rules.diff(mine.value);
-      if (!d.extra.size && !d.missing.length) {
-        solved.value = true;
-        marks.value = { shift: d.shift };
-        markDone();
-        say("答對了！按 ▶ 挑戰下一題。", "good");
-      } else {
-        marks.value = null;
-        const parts = [];
-        if (d.missing.length) parts.push(`還少 ${d.missing.length} 段線`);
-        if (d.extra.size) parts.push(`多了 ${d.extra.size} 段線`);
-        say("還沒對。" + parts.join("，") + "。卡住可以按「提示」。", "bad");
-      }
-    },
     hint() {
       if (!mine.value.size) {
         marks.value = { ghost: [rules.answer().keys[0]] };
@@ -111,11 +112,9 @@ export function createLineSheet(name: Play, rules: Rules) {
       }
       const d = rules.diff(mine.value);
       marks.value = { extra: d.extra, ghost: d.missing.slice(0, 1) };
-      if (!d.extra.size && !d.missing.length) say("線都對了，按「對答案」。", "good");
-      else
-        say(
-          `紅色是多畫的 ${d.extra.size} 段；綠色虛線是缺的其中一段（共缺 ${d.missing.length} 段）。`,
-        );
+      say(
+        `紅色是多畫的 ${d.extra.size} 段；綠色虛線是缺的其中一段（共缺 ${d.missing.length} 段）。`,
+      );
     },
     reveal() {
       pushHistory();
@@ -123,8 +122,8 @@ export function createLineSheet(name: Play, rules: Rules) {
       mine.value = new Set(a.keys);
       solved.value = true;
       marks.value = { shift: a.shift };
+      // not saved: looking at the answer must not count as solving it after a reload
       say("這是答案。按「清空」可以自己再畫一次。");
-      save();
     },
   };
 }

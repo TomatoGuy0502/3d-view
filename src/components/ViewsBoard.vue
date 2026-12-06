@@ -68,10 +68,12 @@ function locate(ev: PointerEvent, only?: ViewName) {
   return null;
 }
 function down(ev: PointerEvent) {
+  if (solved.value) return;
   svg.value!.setPointerCapture(ev.pointerId);
   beginStroke();
   const at = locate(ev);
-  if (tool.value === "erase") {
+  if (tool.value === "erase" || ev.button === 2) {
+    // right button always erases
     erasing.value = true;
     if (at) eraseAt(at.view, at.gx, at.gy);
   } else if (at) drag.value = { view: at.view, from: at.dot, to: null, ok: false };
@@ -106,13 +108,14 @@ function cancel() {
   <svg
     ref="svg"
     :viewBox="at.viewBox"
-    :class="{ erase: tool === 'erase' }"
+    :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
     aria-label="三視圖畫板"
     @pointerdown.prevent="down"
     @pointermove="move"
     @pointerup="up"
     @pointercancel="cancel"
+    @contextmenu.prevent
   >
     <g v-for="g in grids" :key="g.name">
       <rect
@@ -182,6 +185,9 @@ svg {
 }
 svg.erase {
   cursor: cell;
+}
+svg.locked {
+  cursor: default;
 }
 text {
   font-family: var(--font-mono);

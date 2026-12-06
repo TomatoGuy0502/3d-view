@@ -8,7 +8,7 @@ import ThreeViews from "./ThreeViews.vue";
 
 /** Isometric floor: click a tile or any face of a stack to add (or remove) a cube on it */
 const { tool } = useGame();
-const { model, built, matches, tap } = useBuild();
+const { model, built, matches, solved, dropped, tap } = useBuild();
 
 const PAD = 0.3;
 // lattice point of (x,y,z) is (x−z, y+z): the floor spans 0..2·FLOOR·C, stacks rise MAX_HEIGHT
@@ -33,7 +33,20 @@ for (let x = 0; x < FLOOR; x++)
 const faces = computed(() =>
   buildFaces(model.value)
     .sort((p, q) => p.d - q.d)
-    .map((f) => ({ type: f.type, x: f.col[0], y: f.col[1], points: poly(f.pts) })),
+    .map((f) => {
+      const [x, y] = f.col;
+      const z = f.d - x + y;
+      const d = dropped.value;
+      return {
+        // keyed by cube, so a face only (re)plays the drop when its cube is put down
+        key: `${x},${y},${z},${f.type}`,
+        type: f.type,
+        x,
+        y,
+        drop: !!d && d.x === x && d.y === y && d.z === z,
+        points: poly(f.pts),
+      };
+    }),
 );
 const VIEW_LABELS = ["上", "前", "右"];
 </script>
@@ -41,9 +54,10 @@ const VIEW_LABELS = ["上", "前", "右"];
 <template>
   <svg
     :viewBox="VIEW_BOX"
-    :class="{ erase: tool === 'erase' }"
+    :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
     aria-label="積木地板"
+    @contextmenu.prevent
   >
     <polygon
       v-for="t in tiles"
@@ -51,14 +65,17 @@ const VIEW_LABELS = ["上", "前", "右"];
       class="tile"
       :points="t.points"
       @click="tap(t.x, t.y)"
+      @contextmenu="tap(t.x, t.y, true)"
     />
     <polygon
-      v-for="(f, i) in faces"
-      :key="i"
+      v-for="f in faces"
+      :key="f.key"
       class="face"
+      :class="{ drop: f.drop }"
       :points="f.points"
       :fill="`var(--${f.type})`"
       @click="tap(f.x, f.y)"
+      @contextmenu="tap(f.x, f.y, true)"
     />
     <text :x="FLOOR * C * 0.5 - 0.35" :y="FLOOR / 4 + 0.55">前</text>
     <text :x="FLOOR * C * 1.5 + 0.35" :y="FLOOR / 4 + 0.55">右</text>
@@ -101,6 +118,40 @@ svg {
 .erase .tile,
 .erase .face {
   cursor: cell;
+}
+.locked .tile,
+.locked .face {
+  cursor: default;
+}
+.locked .tile:hover {
+  fill: var(--fill);
+}
+/* in SVG, CSS px are user units: the cube falls 1.5 cubes and settles with a small bounce */
+.drop {
+  animation: drop 0.32s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+@keyframes drop {
+  from {
+    transform: translateY(-1.5px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(0);
+  }
+  85% {
+    transform: translateY(-0.08px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drop {
+    animation: none;
+  }
 }
 text {
   font-family: var(--font-body);

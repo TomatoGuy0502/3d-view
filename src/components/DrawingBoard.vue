@@ -53,10 +53,12 @@ const dragLine = computed(() => {
 });
 
 function down(ev: PointerEvent) {
+  if (solved.value) return;
   svg.value!.setPointerCapture(ev.pointerId);
   const [x, y] = svgPoint(svg.value!, ev);
   beginStroke();
-  if (tool.value === "erase") {
+  if (tool.value === "erase" || ev.button === 2) {
+    // right button always erases
     erasing.value = true;
     eraseAt(x, y);
   } else drag.value = { from: nearestDot(x, y), to: null, ok: false };
@@ -88,13 +90,14 @@ function cancel() {
   <svg
     ref="svg"
     :viewBox="VIEW_BOX"
-    :class="{ erase: tool === 'erase' }"
+    :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
     aria-label="等角點陣畫板"
     @pointerdown.prevent="down"
     @pointermove="move"
     @pointerup="up"
     @pointercancel="cancel"
+    @contextmenu.prevent
   >
     <polygon
       v-for="(f, i) in faces"
@@ -166,6 +169,9 @@ svg {
 }
 svg.erase {
   cursor: cell;
+}
+svg.locked {
+  cursor: default;
 }
 text {
   font-family: var(--font-body);

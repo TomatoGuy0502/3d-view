@@ -13,6 +13,10 @@ const empty = () => blank(FLOOR, FLOOR).h;
 const NO_SLOPES = blank(FLOOR, FLOOR).s;
 const heights = ref(empty());
 let history: number[][][] = [];
+/** true once correct or revealed: the floor takes no input until cleared */
+const solved = ref(false);
+/** the cube that was just put down, so the board can animate it */
+const dropped = ref<{ x: number; y: number; z: number } | null>(null);
 
 const model = computed<Model>(() => ({ W: FLOOR, D: FLOOR, h: heights.value, s: NO_SLOPES }));
 /** what was built, wherever on the floor it stands */
@@ -37,20 +41,31 @@ function save() {
   updateSave((s) => ((s.build ??= {})[slot()] = heights.value));
 }
 
+/** called after every change: a correct build is accepted at once and locks until cleared */
+function settle() {
+  solved.value = matches.value.every(Boolean);
+  if (!solved.value) return;
+  markDone();
+  say("答對了！按 ▶ 挑戰下一題，或按「清空」再堆一次。", "good");
+}
+
 watch(
   puzzle,
   () => {
     if (play.value !== "build") return;
     heights.value = loadSave().build?.[slot()] ?? empty();
     history = [];
+    dropped.value = null;
+    settle();
   },
   { immediate: true },
 );
 
-/** add a cube to column (x,y), or take one off with the eraser tool */
-function tap(x: number, y: number) {
+/** add a cube to column (x,y), or take one off (eraser tool, or `remove` for a right click) */
+function tap(x: number, y: number, remove = tool.value === "erase") {
+  if (solved.value) return;
   const h = heights.value[x][y];
-  if (tool.value === "erase") {
+  if (remove) {
     if (!h) return;
     pushHistory();
     heights.value[x][y]--;
@@ -58,43 +73,53 @@ function tap(x: number, y: number) {
     if (h >= MAX_HEIGHT) return say(`一疊最多 ${MAX_HEIGHT} 塊。`, "bad");
     pushHistory();
     heights.value[x][y]++;
+    dropped.value = { x, y, z: h };
   }
   save();
+  settle();
 }
 function undo() {
   const prev = history.pop();
   if (!prev) return;
   heights.value = prev;
+  dropped.value = null;
   save();
+  settle();
 }
 function clear() {
   if (!built.value) return;
   pushHistory();
   heights.value = empty();
+  solved.value = false;
   save();
   say("已清空。按「復原」可以拿回來。");
 }
 function hint() {
+  if (!built.value) return say("先點地板放幾塊積木。");
   const names = ["上視圖", "前視圖", "右視圖"];
   const ok = names.filter((_, i) => matches.value[i]);
   const bad = names.filter((_, i) => !matches.value[i]);
-  if (!bad.length) say("三個視圖都對了，按「對答案」。", "good");
-  else
-    say(`還不一樣：${bad.join("、")}。` + (ok.length ? `已經對了：${ok.join("、")}。` : ""), "bad");
-}
-function check() {
-  if (!built.value) return say("還沒放積木，先點地板放幾塊。", "bad");
-  if (!matches.value.every(Boolean)) return hint();
-  markDone();
-  say("答對了！按 ▶ 挑戰下一題。", "good");
+  say(`還不一樣：${bad.join("、")}。` + (ok.length ? `已經對了：${ok.join("、")}。` : ""), "bad");
 }
 function reveal() {
   pushHistory();
   const h = empty();
   puzzle.value.h.forEach((col, x) => col.forEach((v, y) => (h[x][y] = v)));
   heights.value = h;
-  save();
+  dropped.value = null;
+  solved.value = true; // not saved: looking at the answer must not count as solving it after a reload
   say("這是答案。按「清空」可以自己再堆一次。");
 }
 
-export const useBuild = () => ({ model, built, matches, tap, undo, clear, check, hint, reveal });
+export const useBuild = () => ({
+  model,
+  built,
+  matches,
+  solved,
+  dropped,
+  tap,
+  undo,
+  clear,
+  hint,
+  reveal,
+});
