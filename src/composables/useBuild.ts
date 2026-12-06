@@ -3,7 +3,7 @@ import { blank, trim } from "../game/model";
 import { loadSave, updateSave } from "../game/storage";
 import type { Model } from "../game/types";
 import { gridEdges, views } from "../game/views";
-import { markDone, play, puzzle, say, slot, tool } from "./useGame";
+import { level, markDone, play, puzzle, say, slot, tool } from "./useGame";
 
 // Build play: stack cubes on an N×N floor until the three views match
 export const FLOOR = 4;
@@ -31,6 +31,19 @@ const matches = computed(() => {
   const want = sigs(puzzle.value);
   const got = built.value ? sigs(built.value) : [];
   return want.map((s, i) => s === got[i]);
+});
+
+/** the first puzzle shows how it is done: the cubes each tile still needs */
+const guide = computed(() => {
+  const out: { x: number; y: number; need: number }[] = [];
+  if (level.value !== 1 || solved.value) return out;
+  puzzle.value.h.forEach((col, x) =>
+    col.forEach((want, y) => {
+      const need = want - heights.value[x][y];
+      if (need > 0) out.push({ x, y, need });
+    }),
+  );
+  return out;
 });
 
 function pushHistory() {
@@ -117,6 +130,7 @@ export const useBuild = () => ({
   matches,
   solved,
   dropped,
+  guide,
   tap,
   undo,
   clear,

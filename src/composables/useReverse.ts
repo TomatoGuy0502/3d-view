@@ -3,7 +3,7 @@ import type { Pt } from "../game/types";
 import { type ViewName, viewSegNear, viewSolution, viewUnits } from "../game/viewDrawing";
 import { views } from "../game/views";
 import { createLineSheet } from "./lineSheet";
-import { mode, puzzle, say } from "./useGame";
+import { level, mode, puzzle, say } from "./useGame";
 
 // Reverse play: the lines of the three views, drawn on grids of the right size
 const solution = computed(() => viewSolution(views(puzzle.value)));
@@ -13,6 +13,8 @@ const sheet = createLineSheet("reverse", {
     missing: [...solution.value].filter((k) => !mine.has(k)),
   }),
   answer: () => ({ keys: [...solution.value] }),
+  // the first puzzle shows how it is done
+  trace: () => level.value === 1,
 });
 
 function drawLine(view: ViewName, from: Pt, to: Pt) {

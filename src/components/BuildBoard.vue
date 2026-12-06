@@ -11,7 +11,7 @@ import ThreeViews from "./ThreeViews.vue";
 
 /** Isometric floor: click a tile or any face of a stack to add (or remove) a cube on it */
 const { tool, puzzle } = useGame();
-const { model, built, matches, solved, dropped, tap } = useBuild();
+const { model, built, matches, solved, dropped, guide, tap } = useBuild();
 
 const PAD = 0.3;
 // lattice point of (x,y,z) is (x−z, y+z): the floor spans 0..2·FLOOR·C, stacks rise MAX_HEIGHT
@@ -54,6 +54,16 @@ const faces = computed(() =>
       };
     }),
 );
+/** level 1: the tiles to stack on, and how many more each needs (written on top of its stack) */
+const wanted = computed(() =>
+  guide.value.map((g) => {
+    const h = model.value.h[g.x][g.y];
+    const [tx, ty] = toScreen(g.x + 0.5 - h, g.y + 0.5 + h);
+    return { ...g, tx, ty };
+  }),
+);
+const want = (x: number, y: number) => guide.value.some((g) => g.x === x && g.y === y);
+
 // Once solved, dragging turns the floor and what stands on it about the middle of the board
 const svg = useTemplateRef("svg");
 const { spun, goHome, reset, grab, drag, release, key, lens } = useSpin();
@@ -119,6 +129,7 @@ const VIEW_LABELS = ["上", "前", "右"];
         v-for="t in tiles"
         :key="`${t.x},${t.y}`"
         class="tile"
+        :class="{ want: want(t.x, t.y) }"
         :points="t.points"
         @click="tap(t.x, t.y)"
         @contextmenu="tap(t.x, t.y, true)"
@@ -135,6 +146,9 @@ const VIEW_LABELS = ["上", "前", "右"];
       />
       <text v-for="[s, x, y] in LABELS" :key="s" :x="toScreen(x, y)[0]" :y="toScreen(x, y)[1]">
         {{ s }}
+      </text>
+      <text v-for="g in wanted" :key="`${g.x},${g.y}`" class="need" :x="g.tx" :y="g.ty">
+        {{ g.need }}
       </text>
     </template>
   </svg>
@@ -169,8 +183,19 @@ svg {
   stroke-linejoin: round;
   cursor: pointer;
 }
+.tile.want {
+  fill: var(--accent-soft);
+}
 .tile:hover {
   fill: var(--dot);
+}
+.need {
+  font-family: var(--font-mono);
+  font-size: 0.5px;
+  font-weight: 500;
+  fill: var(--accent);
+  dominant-baseline: central;
+  pointer-events: none;
 }
 .erase .tile,
 .erase .face {
