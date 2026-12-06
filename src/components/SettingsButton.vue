@@ -61,6 +61,15 @@ const showSteps = iOS && !matchMedia("(display-mode: standalone)").matches;
   <dialog ref="dialog" :aria-label="t('settings.title')" @click.self="dialog!.close()">
     <div class="settings">
       <h2>{{ t("settings.title") }}</h2>
+      <!-- the dialog focuses its first control: a select there would pop its menu open on a phone -->
+      <div class="row">
+        <span>{{ t("settings.theme") }}</span>
+        <button @click="toggleTheme">
+          <component :is="dark ? Moon : Sun" :size="16" />{{
+            t(dark ? "settings.dark" : "settings.light")
+          }}
+        </button>
+      </div>
       <div class="row">
         <span>{{ t("settings.language") }}</span>
         <select
@@ -70,14 +79,6 @@ const showSteps = iOS && !matchMedia("(display-mode: standalone)").matches;
         >
           <option v-for="(name, id) in LANGUAGES" :key="id" :value="id">{{ name }}</option>
         </select>
-      </div>
-      <div class="row">
-        <span>{{ t("settings.theme") }}</span>
-        <button @click="toggleTheme">
-          <component :is="dark ? Moon : Sun" :size="16" />{{
-            t(dark ? "settings.dark" : "settings.light")
-          }}
-        </button>
       </div>
       <div v-if="canBuzz" class="row">
         <span>{{ t("settings.haptics") }}</span>
