@@ -54,6 +54,7 @@ const VIEW_LABELS = ["上", "前", "右"];
 <template>
   <svg
     :viewBox="VIEW_BOX"
+    class="canvas"
     :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
     aria-label="積木地板"
@@ -102,7 +103,7 @@ svg {
 }
 .tile {
   fill: var(--fill);
-  stroke: var(--sheet);
+  stroke: var(--canvas);
   stroke-width: 0.05;
   cursor: pointer;
 }

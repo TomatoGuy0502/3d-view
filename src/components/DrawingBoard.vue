@@ -90,6 +90,7 @@ function cancel() {
   <svg
     ref="svg"
     :viewBox="VIEW_BOX"
+    class="canvas"
     :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
     aria-label="等角點陣畫板"
@@ -147,7 +148,7 @@ function cancel() {
         :y1="dragLine.y1"
         :x2="dragLine.x2"
         :y2="dragLine.y2"
-        :stroke="dragLine.ok ? 'var(--accent)' : 'var(--bad)'"
+        :stroke="dragLine.ok ? 'var(--ink)' : 'var(--bad)'"
         stroke-width=".085"
         stroke-linecap="round"
         opacity=".75"

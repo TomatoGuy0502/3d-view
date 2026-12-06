@@ -46,14 +46,14 @@ const edges = computed(() =>
       stroke-width=".03"
     />
     <path :d="edges" fill="none" stroke="var(--ink)" stroke-width=".07" stroke-linecap="round" />
-    <text :x="ox + grid.length / 2" :y="oy + rows + 0.62" text-anchor="middle">{{ label }}</text>
+    <text :x="ox + grid.length / 2" :y="oy + rows + 0.5" text-anchor="middle">{{ label }}</text>
   </g>
 </template>
 
 <style scoped>
 text {
   font-family: var(--font-mono);
-  font-size: 0.42px;
+  font-size: 0.26px;
   fill: var(--muted);
 }
 </style>

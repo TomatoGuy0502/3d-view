@@ -1,22 +1,27 @@
+/* Warm paper, ink outlines, one coral accent. Dark mode keeps the same roles on warm charcoal. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#f3f5f4, #12171c);
-  --sheet: light-dark(#ffffff, #1a2128);
-  --ink: light-dark(#1c2630, #e6ecf0);
-  --muted: light-dark(#66727d, #93a0aa);
-  --rule: light-dark(#d5dbde, #2f3a44);
-  --dot: light-dark(#aab4ba, #52606b);
-  --fill: light-dark(#dfe5e8, #2b3640);
-  --accent: light-dark(#1f5fbf, #6ea8ff);
-  --accent-ink: light-dark(#ffffff, #0c1420);
-  --bad: light-dark(#c8372d, #ff7b6e);
-  --good: light-dark(#1d8a57, #4fd094);
-  /* faces of the solved solid */
-  --top: light-dark(#f4f7f9, #5c6b77);
-  --front: light-dark(#b9c6cf, #3d4a55);
-  --right: light-dark(#8697a3, #2a343d);
-  --slopeF: light-dark(#e2e8ec, #4f5d69);
-  --slopeR: light-dark(#cdd7dd, #475561);
+  --paper: light-dark(#f1ede3, #181614);
+  --sheet: light-dark(#f8f5ee, #211e1b);
+  --canvas: light-dark(#f5f1e8, #1c1a17);
+  --ink: light-dark(#23201d, #f1ece2);
+  --muted: light-dark(#7b746a, #a59d91);
+  --rule: light-dark(#dcd5c7, #38332e);
+  --dot: light-dark(#c4baa8, #5c544b);
+  --fill: light-dark(#e9e2d3, #332e29);
+  --accent: light-dark(#e4694f, #ef7f66);
+  --accent-ink: light-dark(#ffffff, #1b1513);
+  --accent-soft: light-dark(#fbe3da, #40261f);
+  --bad: light-dark(#b3261e, #ff8a7a);
+  --good: light-dark(#4f8f3f, #8fce7b);
+  --good-soft: light-dark(#e2efd6, #25331f);
+  /* faces of a solid, lit from the top left: white top, shaded front, darker right */
+  --top: light-dark(#fdfbf6, #554e46);
+  --front: light-dark(#e6dfd0, #3a342e);
+  --right: light-dark(#cfc5b2, #2a2622);
+  --slopeF: light-dark(#f3eee3, #4a443d);
+  --slopeR: light-dark(#dcd4c4, #403a34);
+  --radius: 14px;
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
@@ -34,8 +39,9 @@ body {
 .sheet {
   background: var(--sheet);
   border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: 12px;
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
 }
 .sheet h2 {
   font-family: var(--font-mono);
@@ -43,20 +49,41 @@ body {
   font-weight: 500;
   letter-spacing: 0.08em;
   color: var(--muted);
-  margin: 0 0 8px;
+  margin: 0 0 10px;
+}
+/* the drafting surface behind every diagram */
+.canvas {
+  background-color: var(--canvas);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.rules {
+  margin: 12px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
 }
 button {
   font: inherit;
+  font-weight: 500;
   color: var(--ink);
   background: var(--sheet);
   border: 1px solid var(--rule);
-  border-radius: 5px;
-  padding: 7px 12px;
+  border-radius: 10px;
+  padding: 7px 13px;
   cursor: pointer;
   min-height: 38px;
+  box-shadow: 0 1px 0 var(--rule);
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
 }
-button:hover {
+button:hover:not(:disabled) {
   border-color: var(--muted);
+}
+button:active:not(:disabled) {
+  box-shadow: none;
+  translate: 0 1px;
 }
 button:focus-visible {
   outline: 2px solid var(--accent);
@@ -67,13 +94,8 @@ button:disabled {
   cursor: default;
 }
 button[aria-pressed="true"] {
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.rules {
-  margin: 10px 0 0;
-  padding: 0 0 0 18px;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--accent-ink);
+  box-shadow: 0 2px 6px rgb(228 105 79 / 0.3);
 }

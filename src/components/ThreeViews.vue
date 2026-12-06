@@ -12,7 +12,7 @@ const at = computed(() => viewsLayout(v.value));
 </script>
 
 <template>
-  <svg :viewBox="at.viewBox" role="img" aria-label="上視圖、前視圖、右視圖">
+  <svg class="canvas" :viewBox="at.viewBox" role="img" aria-label="上視圖、前視圖、右視圖">
     <ViewGrid :grid="v.top" v-bind="at.top" />
     <ViewGrid :grid="v.front" v-bind="at.front" />
     <ViewGrid :grid="v.side" v-bind="at.side" />

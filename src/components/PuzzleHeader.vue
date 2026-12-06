@@ -11,7 +11,7 @@ const PLAYS = [
 
 <template>
   <header>
-    <h1>三視圖立體畫</h1>
+    <h1>三視圖<span>立體畫</span></h1>
     <div class="group" role="group" aria-label="玩法">
       <button
         v-for="[id, label] in PLAYS"
@@ -53,6 +53,13 @@ h1 {
   margin: 0;
   font-weight: 700;
   letter-spacing: 0.02em;
+}
+h1 span {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .group {
   display: flex;

@@ -46,16 +46,22 @@ const locked = computed(() => sheet.value.solved.value);
 .spacer {
   flex: 1;
 }
+/* a note card under the tools, tinted by what it says */
 .msg {
-  min-height: 24px;
-  margin-top: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--canvas);
   font-size: 14px;
 }
 .msg.good {
-  color: var(--good);
+  border-color: var(--good);
+  background: var(--good-soft);
   font-weight: 500;
 }
 .msg.bad {
-  color: var(--bad);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 </style>

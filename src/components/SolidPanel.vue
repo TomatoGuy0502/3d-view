@@ -31,7 +31,7 @@ const lines = computed(() =>
 <template>
   <section class="sheet">
     <h2>題目 · 立體圖</h2>
-    <svg :viewBox="viewBox" role="img" aria-label="從右前上方看到的立體圖">
+    <svg class="canvas" :viewBox="viewBox" role="img" aria-label="從右前上方看到的立體圖">
       <polygon
         v-for="(f, i) in faces"
         :key="i"

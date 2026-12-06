@@ -108,6 +108,7 @@ function cancel() {
   <svg
     ref="svg"
     :viewBox="at.viewBox"
+    class="canvas"
     :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
     aria-label="三視圖畫板"
@@ -128,7 +129,7 @@ function cancel() {
         opacity=".12"
       />
       <path :d="g.dots" stroke="var(--dot)" stroke-width=".12" stroke-linecap="round" fill="none" />
-      <text :x="g.ox + g.cols / 2" :y="g.oy + g.rows + 0.55" text-anchor="middle">
+      <text :x="g.ox + g.cols / 2" :y="g.oy + g.rows + 0.5" text-anchor="middle">
         {{ g.label }}
       </text>
     </g>
@@ -162,7 +163,7 @@ function cancel() {
         :y1="dragLine.y1"
         :x2="dragLine.x2"
         :y2="dragLine.y2"
-        :stroke="dragLine.ok ? 'var(--accent)' : 'var(--bad)'"
+        :stroke="dragLine.ok ? 'var(--ink)' : 'var(--bad)'"
         stroke-width=".07"
         stroke-linecap="round"
         opacity=".75"
@@ -191,7 +192,7 @@ svg.locked {
 }
 text {
   font-family: var(--font-mono);
-  font-size: 0.3px;
+  font-size: 0.24px;
   fill: var(--muted);
 }
 </style>
