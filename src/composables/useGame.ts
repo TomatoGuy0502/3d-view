@@ -2,7 +2,13 @@ import { ref, shallowRef } from "vue";
 import { t } from "../i18n";
 import { PLAYS, puzzleFor } from "../game/generate";
 import { isoSolve } from "../game/iso";
-import { createProgress, type Place, type Solved } from "../game/progress";
+import {
+  createProgress,
+  type Place,
+  type Progress,
+  type Solved,
+  type Store,
+} from "../game/progress";
 import type { IsoSolution, Mode, Model, Play } from "../game/types";
 
 export type Tool = "draw" | "erase";
@@ -34,11 +40,16 @@ export const done = ref<0 | Solved>(0);
 /** `text` is made on every render, so the message follows a change of language */
 export const message = ref<{ text: () => string; kind: MessageKind }>({ text: () => "", kind: "" });
 
-/** what the player has done, kept in this browser (read on each call: blocked storage only forgets) */
-export const progress = createProgress({
-  getItem: (k) => localStorage.getItem(k),
-  setItem: (k, v) => localStorage.setItem(k, v),
-});
+/** the address bar: it names the puzzle on screen, and a link can point it at another */
+export interface Address {
+  read(): string;
+  write(hash: string): void;
+  /** `go` runs when the address is changed from outside, such as a link opened in this tab */
+  onChange(go: () => void): void;
+}
+/** what the player has done; set by startGame */
+export let progress: Progress;
+let address: Address;
 /** the puzzle on screen */
 export const place = (): Place => ({ play: play.value, mode: mode.value, level: level.value });
 
@@ -67,22 +78,31 @@ function load(pl: Play, md: Mode, n: number) {
   progress.open(place());
   say((level.value === 1 ? FIRST : INTRO)[pl]);
   // the address always names the puzzle on screen, so copying it shares that puzzle
-  history.replaceState(null, "", `#${pl}-${mode.value}-${level.value}`);
+  address.write(`#${pl}-${mode.value}-${level.value}`);
 }
 
 /** the puzzle a link points at ("#reverse-slope-12"); levels are generated from their number alone */
 function linked(): boolean {
-  const m = /^#(draw|reverse|build)-(cube|slope)-(\d{1,6})$/.exec(location.hash);
+  const m = /^#(draw|reverse|build)-(cube|slope)-(\d{1,6})$/.exec(address.read());
   if (m) load(m[1] as Play, m[2] as Mode, Number(m[3]));
   return !!m;
 }
-if (!linked()) {
-  const last = progress.last();
-  const md = last.mode === "slope" ? "slope" : "cube";
-  load(PLAYS.find((p) => p === last.play) ?? "draw", md, progress.level(md));
+
+/**
+ * Opens the game on the puzzle the address names, else where the player left off. Everything
+ * the game keeps goes to `store`; main.ts passes the browser's, tests their own. Calling it again
+ * starts over with the new store and address.
+ */
+export function startGame(store: Store, at: Address) {
+  progress = createProgress(store);
+  address = at;
+  if (!linked()) {
+    const last = progress.last();
+    const md = last.mode === "slope" ? "slope" : "cube";
+    load(PLAYS.find((p) => p === last.play) ?? "draw", md, progress.level(md));
+  }
+  at.onChange(linked);
 }
-// a link opened in the tab the game is already in
-addEventListener("hashchange", linked);
 
 export function useGame() {
   return {

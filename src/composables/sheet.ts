@@ -44,7 +44,8 @@ export function createSheet<T>(rules: SheetRules<T>) {
   watch(
     puzzle,
     () => {
-      if (play.value !== rules.play) return;
+      // before the game starts there is no puzzle to load
+      if (play.value !== rules.play || !puzzle.value) return;
       sheet.value = rules.restore(progress.sheet(place()));
       history = [];
       shown.value = false;

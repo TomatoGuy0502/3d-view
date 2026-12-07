@@ -1,7 +1,22 @@
-import { createApp } from "vue";
+import { useTitle } from "@vueuse/core";
+import { createApp, watchEffect } from "vue";
 import "./style.css";
 import App from "./App.vue";
-import { i18n } from "./i18n";
+import { startGame } from "./composables/useGame";
+import { i18n, locale, t } from "./i18n";
+
+// The game runs against this browser: its storage and its address bar. Tests pass their own.
+startGame(
+  // read on each call, inside the game's own error handling: blocked storage only forgets
+  { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) },
+  {
+    read: () => location.hash,
+    write: (hash) => history.replaceState(null, "", hash),
+    onChange: (go) => addEventListener("hashchange", go),
+  },
+);
+useTitle(() => t("title"));
+watchEffect(() => (document.documentElement.lang = locale.value));
 
 createApp(App).use(i18n).mount("#app");
 

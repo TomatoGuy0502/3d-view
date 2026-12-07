@@ -1,31 +1,35 @@
-import { expect, test, vi } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
+import { useBuild } from "../src/composables/useBuild";
+import { useDrawing } from "../src/composables/useDrawing";
+import { done, level, mode, puzzle, sol, startGame, useGame } from "../src/composables/useGame";
+import { useStroke } from "../src/composables/useStroke";
+import { centred } from "../src/game/board";
+import { segEnds, unitsBetween } from "../src/game/lattice";
 import type { Pt } from "../src/game/types";
 
-// The game state reads the page as it loads: the few browser parts it touches, without a DOM library
-const store = new Map<string, string>();
-vi.stubGlobal("localStorage", {
-  getItem: (k: string) => store.get(k) ?? null,
-  setItem: (k: string, v: string) => void store.set(k, v),
+/** a new game on an in-memory store, opened at `hash`; returns what it keeps and where it points */
+async function fresh(save: object = {}, hash = "") {
+  const store = new Map([["iso-puzzle-2", JSON.stringify(save)]]);
+  const at = { hash };
+  startGame(
+    { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) },
+    { read: () => at.hash, write: (h) => (at.hash = h), onChange: () => {} },
+  );
+  await Promise.resolve(); // the sheets load the puzzle in a watcher
+  return { save: () => JSON.parse(store.get("iso-puzzle-2")!), at };
+}
+
+test("a link opens its puzzle, else the game opens where the player left off", async () => {
+  await fresh({ play: "reverse", mode: "slope", lv: { slope: 3 } }, "#build-cube-12");
+  expect([useGame().play.value, mode.value, level.value]).toEqual(["build", "cube", 12]);
+  const { at } = await fresh({ play: "reverse", mode: "slope", lv: { slope: 3 } }, "#nonsense");
+  expect([useGame().play.value, mode.value, level.value]).toEqual(["reverse", "slope", 3]);
+  useGame().nextLevel();
+  expect(at.hash).toBe("#reverse-slope-4");
 });
-vi.stubGlobal("location", { hash: "" });
-vi.stubGlobal("history", { replaceState: () => {} });
-vi.stubGlobal("addEventListener", () => {});
-await import("vue"); // before `document` exists, so Vue sets itself up as on a server
-vi.stubGlobal("document", { documentElement: { dataset: {} } });
-store.set(
-  "iso-puzzle-2",
-  JSON.stringify({ play: "draw", mode: "slope", lv: { cube: 15, slope: 3 } }),
-);
 
-const { done, level, mode, puzzle, sol, useGame } = await import("../src/composables/useGame");
-const { useBuild } = await import("../src/composables/useBuild");
-const { useDrawing } = await import("../src/composables/useDrawing");
-const { useStroke } = await import("../src/composables/useStroke");
-const { centred } = await import("../src/game/board");
-const { segEnds, unitsBetween } = await import("../src/game/lattice");
-const save = () => JSON.parse(store.get("iso-puzzle-2")!);
-
-test("trying build play from slope keeps the cube level", () => {
+test("trying build play from slope keeps the cube level", async () => {
+  const { save } = await fresh({ play: "draw", mode: "slope", lv: { cube: 15, slope: 3 } });
   const game = useGame();
   expect([mode.value, level.value]).toEqual(["slope", 3]);
   game.setPlay("build");
@@ -35,6 +39,7 @@ test("trying build play from slope keeps the cube level", () => {
 });
 
 test("clear and undo keep a puzzle finished with the answer shown as helped", async () => {
+  const { save } = await fresh();
   useGame().setLevel(5);
   await Promise.resolve(); // the sheet loads the new puzzle in a watcher
   const sheet = useDrawing();
@@ -48,6 +53,7 @@ test("clear and undo keep a puzzle finished with the answer shown as helped", as
 });
 
 test("build play shares the sheet rules: solved with help, clear and undo keep the mark", async () => {
+  const { save } = await fresh();
   useGame().setPlay("build");
   useGame().setLevel(4);
   await Promise.resolve();
@@ -65,7 +71,7 @@ test("build play shares the sheet rules: solved with help, clear and undo keep t
 });
 
 test("a stroke draws to each dot it reaches, is one undo step, and ends when it solves the sheet", async () => {
-  useGame().setPlay("draw");
+  await fresh();
   useGame().setLevel(7);
   await Promise.resolve();
   const sheet = useDrawing();
