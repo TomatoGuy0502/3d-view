@@ -1,6 +1,14 @@
 import { expect, test } from "vite-plus/test";
 import { useBuild } from "../src/composables/useBuild";
-import { connect, coop, leave, type CoopMessage, type Link } from "../src/composables/useCoop";
+import {
+  admit,
+  connect,
+  coop,
+  leave,
+  me,
+  type CoopMessage,
+  type Link,
+} from "../src/composables/useCoop";
 import { useDrawing } from "../src/composables/useDrawing";
 import {
   done,
@@ -219,7 +227,7 @@ test("playing together: strokes go both ways and merge, undo is sent, a new puzz
   sheet.stroke().add([a]);
   const p = partner();
   connect(p.link, true);
-  expect(p.sent).toEqual([{ goto: "#draw-cube-5", set: [a] }]);
+  expect(p.sent).toEqual([{ hi: me }, { goto: "#draw-cube-5", set: [a] }]);
 
   sheet.stroke().add([b]);
   await settle();
@@ -228,7 +236,7 @@ test("playing together: strokes go both ways and merge, undo is sent, a new puzz
   p.say({ on: "#draw-cube-5", add: [c], del: [a] });
   await settle();
   expect([...sheet.mine.value].sort()).toEqual([b, c].sort());
-  expect(p.sent).toHaveLength(2);
+  expect(p.sent).toHaveLength(3);
   // a stroke for another puzzle, or not a stroke at all, is dropped
   p.say({ on: "#draw-cube-6", add: ["x"], del: [] });
   p.say({ on: "#draw-cube-5", add: [1], del: [] });
@@ -241,7 +249,7 @@ test("playing together: strokes go both ways and merge, undo is sent, a new puzz
   await settle();
   expect(level.value).toBe(7);
   expect([...sheet.mine.value]).toEqual([b]);
-  expect(p.sent).toHaveLength(3);
+  expect(p.sent).toHaveLength(4);
   // this side opens one: the partner is told
   useGame().nextLevel();
   await settle();
@@ -278,10 +286,10 @@ test("a partner who drops out is waited for, and on coming back gets the host's 
   expect(message.value.text()).toBe(t("coop.lost"));
   useDrawing().stroke().add([a]); // drawing on alone meanwhile
   await settle();
-  expect(first.sent).toHaveLength(1);
+  expect(first.sent).toHaveLength(2);
   const again = partner();
   connect(again.link, true);
-  expect(again.sent).toEqual([{ goto: "#draw-cube-4", set: [a] }]);
+  expect(again.sent).toEqual([{ hi: me }, { goto: "#draw-cube-4", set: [a] }]);
   // the old connection closing late changes nothing
   first.leave();
   expect(coop.value).toBe("on");
@@ -291,4 +299,28 @@ test("a partner who drops out is waited for, and on coming back gets the host's 
   leave();
   expect(again.sent.at(-1)).toEqual({ bye: true });
   expect(coop.value).toBe("off");
+});
+
+test("a room has two players: the first to come keeps the seat, a third is turned away", async () => {
+  await fresh({}, "#draw-cube-2");
+  expect(admit(undefined)).toBe(false); // no tab named: not let in
+  expect(admit("tab-b")).toBe(true); // the first to come
+  expect(admit("tab-c")).toBe(false);
+  expect(admit("tab-b")).toBe(true); // coming back after a drop or a reload
+  connect(partner().link, true);
+  leave(); // a new room starts empty
+  expect(admit("tab-c")).toBe(true);
+  connect(partner().link, true);
+  leave();
+
+  // the guest learns who the host is, so it lets only them back in should the two swap
+  const host = partner();
+  connect(host.link, false);
+  host.say({ hi: "tab-a" });
+  expect(admit("tab-c")).toBe(false);
+  expect(admit("tab-a")).toBe(true);
+  // the third player, told the room is full
+  host.say({ full: true });
+  expect(coop.value).toBe("off");
+  expect(message.value.text()).toBe(t("coop.full"));
 });

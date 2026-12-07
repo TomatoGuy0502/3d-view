@@ -11,7 +11,11 @@ export type CoopMessage =
   | { goto: string; set: string[] }
   | { on: string; add: string[]; del: string[] }
   /** left on purpose: without it, a closed connection is a partner who may come back */
-  | { bye: true };
+  | { bye: true }
+  /** the host's tab, so the guest knows whom to let back in should the two swap */
+  | { hi: string }
+  /** the room already has its two players */
+  | { full: true };
 
 /** a connection to the partner; useCoop never sees how it is made */
 export interface Link {
@@ -35,6 +39,37 @@ let at = "";
 let shadow = new Set<string>();
 /** a puzzle the partner opened, and its sheet, waiting for this side to load it */
 let pending: { goto: string; set: string[] } | null = null;
+
+/** a tab's own memory: it lasts through a reload, and a new tab starts empty */
+function session(key: string, value?: string): string | null {
+  try {
+    if (value !== undefined) sessionStorage.setItem(key, value);
+    return sessionStorage.getItem(key);
+  } catch {
+    return null; // no storage (tests, or blocked): the tab forgets on reload
+  }
+}
+/** this tab, the same through reloads: a player is a tab */
+export const me =
+  session("coop:me") ?? session("coop:me", crypto.randomUUID()) ?? crypto.randomUUID();
+/** the room this tab is in */
+let roomId: string | null = null;
+/** the other player of the room; "" while nobody has come yet, and then the first to come is let in */
+export const partner = ref("");
+/** the link that brings the other player in, while the room waits for its first one; null after */
+export const invite = ref<string | null>(null);
+/** the other player is `who`: kept for the room, so after a reload only they are let back in */
+function meet(who: string) {
+  partner.value = who;
+  invite.value = null; // the room is full now: passing the link on only brings a third
+  if (roomId) session(`coop:room:${roomId}`, who);
+}
+/** as host: whether `who` may have the seat; the first to come takes it, and after that only they */
+export function admit(who: unknown): boolean {
+  if (typeof who !== "string" || (partner.value && partner.value !== who)) return false;
+  meet(who);
+  return true;
+}
 
 const strings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((s) => typeof s === "string");
@@ -74,6 +109,8 @@ function receive(m: unknown) {
   if (typeof m !== "object" || !m) return;
   const g = m as Record<string, unknown>;
   if (g.bye === true) end(() => t("coop.left"));
+  else if (g.full === true) end(() => t("coop.full"));
+  else if (typeof g.hi === "string") meet(g.hi);
   else if (typeof g.goto === "string" && strings(g.set)) {
     pending = { goto: g.goto, set: g.set };
     at = ""; // even the puzzle already open is loaded again, so sync takes the sheet
@@ -90,6 +127,9 @@ function receive(m: unknown) {
 function end(text: () => string) {
   link = null;
   pending = null;
+  roomId = null;
+  partner.value = "";
+  invite.value = null;
   coop.value = "off";
   // a moment first, so a goodbye still on its way gets out
   const s = stop;
@@ -119,6 +159,7 @@ export function connect(l: Link, hosting: boolean) {
     say(() => t("coop.lost"), "bad");
   });
   if (!hosting) return;
+  l.send({ hi: me });
   sync();
   say(() => t("coop.joined"), "good");
 }
@@ -174,27 +215,40 @@ function linkOf(c: import("peerjs").DataConnection): Link {
   };
 }
 
-/** opens a room; `invite` gets the link that brings a partner into it, at once, while the click still counts for sharing */
-export function host(invite: (url: string) => void) {
+/** opens a room, and gives its invite link at once, while the click still counts for sharing */
+export function host(): string {
   const id = crypto.randomUUID();
-  invite(`${location.origin}${location.pathname}?room=${id}${location.hash}`);
-  return enter(id);
+  session(`coop:room:${id}`, ""); // this tab has been in the room: it may hold it after a reload
+  void enter(id, true);
+  return invite.value!; // set before enter first waits
 }
 
 /**
- * Goes into room `id`: holds it if it is free (a new room, or the other player is gone), else
- * joins whoever holds it. Whichever player reloads comes back in this way.
+ * Goes into room `id`. A tab that has been in it holds it if it is free (a new room, or the other
+ * player is away), else joins whoever holds it: whichever player reloads comes back in this way.
+ * A tab new to the room only ever knocks, so it never takes the room from its two players.
  */
-export async function enter(id: string) {
+export async function enter(id: string, fresh = false) {
   coop.value = "waiting";
   room(id);
+  roomId = id;
+  // a room just opened here is this tab's, even with no storage to remember it by
+  const known = fresh ? "" : session(`coop:room:${id}`);
+  partner.value = known ?? "";
+  if (known === null) return join(id);
+  // nobody has come yet: the link may still be passed on
+  if (!known) invite.value = `${location.origin}${location.pathname}?room=${id}${location.hash}`;
   const p = await peer(id);
   if (left()) return stop?.();
   let current: import("peerjs").DataConnection | null = null;
   p.on("connection", (c) => {
     c.on("open", () => {
-      // the newest connection wins: a partner coming back may find the old one not yet closed
-      // shortcut: so anyone else with the invite link can take the seat, fine while links go to friends
+      const meta: unknown = c.metadata;
+      if (!admit(typeof meta === "object" && meta && (meta as { who?: unknown }).who)) {
+        void c.send({ full: true } satisfies CoopMessage);
+        return void setTimeout(() => c.close(), 500);
+      }
+      // the partner coming back may find their old connection not yet closed: the new one wins
       const old = current;
       current = c;
       connect(linkOf(c), true);
@@ -219,7 +273,7 @@ async function join(id: string) {
     // one knock at a time: a late one would take the host's seat from the one that got in
     if (knock && !knock.open) knock.close();
     // the host may be in the background, off the server: "peer-unavailable" then, and the next knock tries again
-    const c = (knock = p.connect(id, { reliable: true }));
+    const c = (knock = p.connect(id, { reliable: true, metadata: { who: me } }));
     c.on("open", () => connect(linkOf(c), false));
   };
   p.on("open", dial);
