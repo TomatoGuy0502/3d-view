@@ -34,7 +34,8 @@ vp run build
 | `src/game/board.ts`                                               | 等角畫板座標、吸附點、對答案的差異                           |
 | `src/game/progress.ts`                                            | 進度：上次的關卡、過關標記、未完成的作答（存檔格式只在這裡） |
 | `src/composables/useGame.ts`                                      | 三種玩法共用的狀態：玩法、難度、關卡、題目、訊息             |
-| `src/composables/lineSheet.ts`                                    | 畫線作答的共用邏輯：復原、存檔、對答案、提示                 |
+| `src/composables/sheet.ts`                                        | 三種玩法共用的作答邏輯：復原、存檔、對答案、顯示答案         |
+| `src/composables/lineSheet.ts`                                    | 畫線作答（畫立體圖、畫三視圖）：筆畫、提示                   |
 | `src/composables/useDrawing.ts` / `useReverse.ts` / `useBuild.ts` | 各玩法自己的作答狀態                                         |
 | `src/components/`                                                 | 標題列、題目面板（三視圖 / 立體圖）、三種作答板、工具列      |
 | `test/`                                                           | 單元測試（`vp test`）                                        |

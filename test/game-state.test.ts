@@ -16,7 +16,8 @@ store.set(
   JSON.stringify({ play: "draw", mode: "slope", lv: { cube: 15, slope: 3 } }),
 );
 
-const { done, level, mode, sol, useGame } = await import("../src/composables/useGame");
+const { done, level, mode, puzzle, sol, useGame } = await import("../src/composables/useGame");
+const { useBuild } = await import("../src/composables/useBuild");
 const { useDrawing } = await import("../src/composables/useDrawing");
 const { centred } = await import("../src/game/board");
 const save = () => JSON.parse(store.get("iso-puzzle-2")!);
@@ -43,4 +44,21 @@ test("clear and undo keep a puzzle finished with the answer shown as helped", as
   sheet.undo();
   expect(done.value).toBe(2);
   expect(save().done["cube:5"]).toBe(2);
+});
+
+test("build play shares the sheet rules: solved with help, clear and undo keep the mark", async () => {
+  useGame().setPlay("build");
+  useGame().setLevel(4);
+  await Promise.resolve();
+  const floor = useBuild();
+  floor.reveal();
+  const m = puzzle.value;
+  for (let x = 0; x < m.W; x++)
+    for (let y = 0; y < m.D; y++) for (let k = 0; k < m.h[x][y]; k++) floor.tap(x, y, false);
+  expect([floor.solved.value, done.value]).toEqual([true, 2]);
+  floor.clear();
+  expect(floor.solved.value).toBe(false);
+  floor.undo();
+  expect([floor.solved.value, done.value]).toEqual([true, 2]);
+  expect(save().build["build@cube:4"]).toEqual(floor.model.value.h);
 });

@@ -1,9 +1,10 @@
-import { ref, shallowRef, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import type { Play, Pt } from "../game/types";
 import { t } from "../i18n";
-import { markDone, place, play, progress, puzzle, say } from "./useGame";
+import { createSheet } from "./sheet";
+import { say } from "./useGame";
 
-/** Feedback painted on the sheet; cleared as soon as the player draws again */
+/** Feedback painted on the sheet */
 export interface Marks {
   /** where the solved solid sits, in board coordinates (draw play) */
   shift?: Pt;
@@ -26,87 +27,66 @@ interface Rules {
   trace?(): boolean;
 }
 
-/** A sheet of drawn line segments with undo, saving, checking and hints: shared by draw and reverse play */
-export function createLineSheet(name: Play, rules: Rules) {
-  const mine = ref(new Set<string>());
-  const marks = shallowRef<Marks | null>(null);
-  const solved = ref(false);
-  let history: string[][] = [];
-  let strokeSaved = false;
+/** A sheet of drawn line segments, with strokes and hints: shared by draw and reverse play */
+export function createLineSheet(play: Play, rules: Rules) {
+  const core = createSheet<Set<string>>({
+    play,
+    blank: () => new Set(),
+    copy: (s) => new Set(s),
+    isBlank: (s) => !s.size,
+    right(s) {
+      const d = rules.diff(s);
+      return !d.extra.size && !d.missing.length;
+    },
+    restore(kept) {
+      const keys = (kept as string[] | undefined) ?? [];
+      return new Set(rules.tidy?.(keys) ?? keys);
+    },
+    keep: (s) => [...s],
+    solvedText: () => t("msg.solvedSheet", { note: rules.note?.() ?? "" }),
+    revealText: () => t("msg.revealSheet"),
+  });
+  const { sheet: mine, solved, shown } = core;
 
-  function pushHistory() {
-    history.push([...mine.value]);
-    if (history.length > 200) history.shift();
-  }
-  /** one undo step per stroke, however many pieces it draws or erases */
-  function saveStroke() {
-    if (strokeSaved) return;
-    pushHistory();
-    strokeSaved = true;
-  }
-  function save() {
-    progress.keepSheet(place(), [...mine.value]);
-  }
-  /** the answer was asked for: it stays on the sheet, as marks, until the puzzle changes or is cleared */
-  let shown = false;
+  /** a hint on show: gone once the player draws again or the sheet is replaced */
+  const hinted = shallowRef<Marks | null>(null);
+  watch(mine, () => (hinted.value = null));
   /** the whole answer against what is drawn: every missing piece dashed, every wrong one flagged */
   function answer(): Marks {
     if (!mine.value.size) return { ghost: rules.answer().keys };
     const d = rules.diff(mine.value);
     return { extra: d.extra, ghost: d.missing };
   }
-  /** what stays on the sheet while drawing: the shown answer, or what is left to trace */
-  const guide = (): Marks | null =>
-    shown
-      ? answer()
-      : rules.trace?.()
-        ? { ghost: rules.answer().keys.filter((k) => !mine.value.has(k)) }
-        : null;
-  function touched() {
-    marks.value = guide();
-    solved.value = false;
-  }
-
-  /** called after every change: a correct sheet is accepted at once and locks until cleared */
-  function settle(cheer = true) {
-    if (!mine.value.size) return;
-    const d = rules.diff(mine.value);
-    if (d.extra.size || d.missing.length) return;
-    solved.value = true;
-    marks.value = { shift: d.shift };
-    markDone(cheer, shown);
-    say(() => t("msg.solvedSheet", { note: rules.note?.() ?? "" }), "good");
-  }
-
-  watch(
-    puzzle,
-    () => {
-      if (play.value !== name) return;
-      const saved = (progress.sheet(place()) as string[] | undefined) ?? [];
-      mine.value = new Set(rules.tidy?.(saved) ?? saved);
-      history = [];
-      shown = false;
-      touched();
-      settle(false);
-    },
-    { immediate: true },
+  const marks = computed<Marks | null>(() =>
+    solved.value
+      ? { shift: rules.diff(mine.value).shift }
+      : shown.value
+        ? answer()
+        : (hinted.value ??
+          (rules.trace?.()
+            ? { ghost: rules.answer().keys.filter((k) => !mine.value.has(k)) }
+            : null)),
   );
+
+  let strokeSaved = false;
+  /** one undo step per stroke, however many pieces it draws or erases */
+  function saveStroke() {
+    if (strokeSaved) return;
+    core.step();
+    strokeSaved = true;
+  }
 
   return {
     mine,
     marks,
     /** true once correct: the board takes no input until cleared */
     solved,
-    /** call on pointer down: a new stroke invalidates old feedback and gets one undo step */
+    /** call on pointer down: a new stroke ends a hint and gets one undo step */
     beginStroke() {
-      touched();
+      hinted.value = null;
       strokeSaved = false;
     },
-    endStroke() {
-      save();
-      settle();
-      if (!solved.value) marks.value = guide();
-    },
+    endStroke: core.commit,
     add(units: string[]) {
       saveStroke();
       for (const k of units) mine.value.add(k);
@@ -116,39 +96,17 @@ export function createLineSheet(name: Play, rules: Rules) {
       saveStroke();
       mine.value.delete(key);
     },
-    undo() {
-      const prev = history.pop();
-      if (!prev) return;
-      mine.value = new Set(prev);
-      touched();
-      save();
-      // a solved state brought back was marked when first reached: keep that mark, no new cheer
-      settle(false);
-    },
-    clear() {
-      if (!mine.value.size) return;
-      pushHistory();
-      mine.value = new Set();
-      shown = false;
-      touched();
-      save();
-      say(() => t("msg.cleared"));
-    },
+    undo: core.undo,
+    clear: core.clear,
     hint() {
       if (!mine.value.size) {
-        marks.value = { ghost: [rules.answer().keys[0]] };
+        hinted.value = { ghost: [rules.answer().keys[0]] };
         return say(() => t("msg.startHere"));
       }
       const d = rules.diff(mine.value);
-      marks.value = { extra: d.extra, ghost: d.missing.slice(0, 1) };
+      hinted.value = { extra: d.extra, ghost: d.missing.slice(0, 1) };
       say(() => t("msg.sheetHint", { extra: d.extra.size, missing: d.missing.length }));
     },
-    /** shows the answer over the drawing without changing it; drawing it is still up to the player */
-    reveal() {
-      if (solved.value) return;
-      shown = true;
-      marks.value = answer();
-      say(() => t("msg.revealSheet"));
-    },
+    reveal: core.reveal,
   };
 }
