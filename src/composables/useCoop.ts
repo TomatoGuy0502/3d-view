@@ -95,6 +95,7 @@ function end(text: () => string) {
   const s = stop;
   stop = null;
   if (s) setTimeout(s, 500);
+  if (s) room(null); // only the browser's peer sets stop: tests have no address bar
   say(text, "bad");
 }
 
@@ -130,8 +131,11 @@ export function leave() {
 /** left while PeerJS loaded (a call, so TypeScript does not narrow across the await) */
 const left = () => coop.value === "off";
 /** errors that no retry mends; any other is the network, and the peer tries again */
-const FATAL = new Set(["browser-incompatible", "invalid-id", "unavailable-id", "ssl-unavailable"]);
+const FATAL = new Set(["browser-incompatible", "invalid-id", "ssl-unavailable"]);
 const visible = () => document.visibilityState === "visible";
+/** the room in the address, for both players, so a reload goes back in; null takes it out */
+const room = (id: string | null) =>
+  history.replaceState(null, "", (id ? `?room=${id}` : location.pathname) + location.hash);
 
 // shortcut: PeerJS's free public signalling server, no uptime promise; host our own PeerServer if it fails players
 async function peer(id?: string) {
@@ -143,7 +147,15 @@ async function peer(id?: string) {
   };
   p.on("disconnected", () => setTimeout(back, 1000));
   document.addEventListener("visibilitychange", back);
-  p.on("error", (e) => FATAL.has(e.type) && !left() && end(() => t("coop.failed")));
+  p.on("error", (e) => {
+    if (left()) return;
+    if (FATAL.has(e.type)) return end(() => t("coop.failed"));
+    // the room is held by the other player, who reloaded or stayed while this one was away: join them
+    if (e.type === "unavailable-id" && id && coop.value !== "on") {
+      stop?.();
+      void join(id);
+    }
+  });
   stop = () => {
     document.removeEventListener("visibilitychange", back);
     p.destroy();
@@ -163,10 +175,19 @@ function linkOf(c: import("peerjs").DataConnection): Link {
 }
 
 /** opens a room; `invite` gets the link that brings a partner into it, at once, while the click still counts for sharing */
-export async function host(invite: (url: string) => void) {
-  coop.value = "waiting";
+export function host(invite: (url: string) => void) {
   const id = crypto.randomUUID();
   invite(`${location.origin}${location.pathname}?room=${id}${location.hash}`);
+  return enter(id);
+}
+
+/**
+ * Goes into room `id`: holds it if it is free (a new room, or the other player is gone), else
+ * joins whoever holds it. Whichever player reloads comes back in this way.
+ */
+export async function enter(id: string) {
+  coop.value = "waiting";
+  room(id);
   const p = await peer(id);
   if (left()) return stop?.();
   let current: import("peerjs").DataConnection | null = null;
@@ -182,8 +203,8 @@ export async function host(invite: (url: string) => void) {
   });
 }
 
-/** joins the room `id`, and keeps knocking while the host is away; `joined` runs on each connect */
-export async function join(id: string, joined: () => void) {
+/** joins the room `id`, and keeps knocking while the host is away */
+async function join(id: string) {
   coop.value = "waiting";
   say(() => t("coop.joining"));
   const p = await peer();
@@ -199,10 +220,7 @@ export async function join(id: string, joined: () => void) {
     if (knock && !knock.open) knock.close();
     // the host may be in the background, off the server: "peer-unavailable" then, and the next knock tries again
     const c = (knock = p.connect(id, { reliable: true }));
-    c.on("open", () => {
-      connect(linkOf(c), false);
-      joined();
-    });
+    c.on("open", () => connect(linkOf(c), false));
   };
   p.on("open", dial);
   const knocking = setInterval(dial, 8000);
