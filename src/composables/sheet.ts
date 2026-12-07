@@ -16,8 +16,8 @@ export interface SheetRules<T> {
   restore(kept: unknown): T;
   /** the sheet in the form it is kept */
   keep(sheet: T): string[] | number[][];
-  solvedText(): string;
-  revealText(): string;
+  solvedText: () => string;
+  revealText: () => string;
 }
 
 /**

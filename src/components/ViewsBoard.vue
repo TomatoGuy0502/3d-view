@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, useTemplateRef } from "vue";
 import { svgPoint } from "../composables/svgPoint";
 import { useGame } from "../composables/useGame";
-import { buzz } from "../composables/useHaptics";
 import { useReverse } from "../composables/useReverse";
+import { useStroke } from "../composables/useStroke";
 import type { Pt } from "../game/types";
-import { parseViewSeg, VIEW_NAMES, type ViewName, viewUnits } from "../game/viewDrawing";
+import {
+  parseViewSeg,
+  VIEW_NAMES,
+  type ViewName,
+  viewSegNear,
+  viewUnits,
+} from "../game/viewDrawing";
 import { views } from "../game/views";
 import { viewsLayout } from "../game/viewsLayout";
 import { t } from "../i18n";
 
 /** Three dot grids of the right size; the player drags between dots to draw each view */
 const { puzzle, mode, tool } = useGame();
-const { mine, marks, solved, beginStroke, endStroke, drawLine, eraseAt } = useReverse();
+const sheet = useReverse();
+const { mine, marks, solved } = sheet;
 
 const v = computed(() => views(puzzle.value));
 const at = computed(() => viewsLayout(v.value));
@@ -46,18 +53,8 @@ const lines = computed(() =>
 const ghosts = computed(() => (marks.value?.ghost ?? []).map(ends));
 
 const svg = useTemplateRef("svg");
-/** the stroke in progress: a line is drawn from the last dot passed to each next one, (x,y) is the pointer */
-const drag = ref<{ view: ViewName; from: Pt; x: number; y: number } | null>(null);
 /** how close the pointer must pass to a dot */
 const REACH = 0.45;
-const erasing = ref(false);
-const dragLine = computed(() => {
-  const d = drag.value;
-  if (!d) return null;
-  const [x1, y1] = pos(d.view, ...d.from);
-  const [x2, y2] = pos(d.view, d.x, d.y);
-  return { x1, y1, x2, y2 };
-});
 
 /** pointer → the grid under it (with half a cell of slack) and the position in that grid's units */
 function locate(ev: PointerEvent, only?: ViewName) {
@@ -72,50 +69,31 @@ function locate(ev: PointerEvent, only?: ViewName) {
   }
   return null;
 }
-function down(ev: PointerEvent) {
-  if (solved.value) return;
-  svg.value!.setPointerCapture(ev.pointerId);
-  beginStroke();
-  const at = locate(ev);
-  if (tool.value === "erase" || ev.button === 2) {
-    // right button always erases
-    erasing.value = true;
-    if (at) eraseAt(at.view, at.gx, at.gy);
-  } else if (at) drag.value = { view: at.view, from: at.dot, x: at.gx, y: at.gy };
-}
-function move(ev: PointerEvent) {
-  if (erasing.value) {
-    const at = locate(ev);
-    if (at) eraseAt(at.view, at.gx, at.gy);
-    return;
-  }
-  const d = drag.value;
-  if (!d) return;
-  const { gx, gy, dot } = locate(ev, d.view)!;
-  d.x = gx;
-  d.y = gy;
-  if (
-    Math.hypot(dot[0] - gx, dot[1] - gy) > REACH ||
-    !viewUnits(d.view, d.from, dot, mode.value === "slope")
-  )
-    return;
-  // drawn as soon as the dot is reached; the stroke goes on from there
-  drawLine(d.view, d.from, dot);
-  buzz();
-  d.from = dot;
-  endStroke();
-  if (solved.value) cancel();
-}
-function up(ev: PointerEvent) {
-  move(ev); // the release point counts even if no move event preceded it
-  if (!drag.value && !erasing.value) return;
-  cancel();
-  endStroke();
-}
-function cancel() {
-  drag.value = null;
-  erasing.value = false;
-}
+/** a dot of one of the three grids */
+type Dot = { view: ViewName; dot: Pt };
+const stroke = useStroke<Dot>(sheet, {
+  start(ev) {
+    const a = locate(ev);
+    return a && { dot: { view: a.view, dot: a.dot }, at: [a.gx, a.gy] };
+  },
+  reach(ev, from) {
+    const { gx, gy, dot } = locate(ev, from.view)!;
+    const near = Math.hypot(dot[0] - gx, dot[1] - gy) <= REACH;
+    return { dot: near ? { view: from.view, dot } : null, at: [gx, gy] };
+  },
+  line: (from, to) => viewUnits(from.view, from.dot, to.dot, mode.value === "slope"),
+  piece(ev) {
+    const a = locate(ev);
+    return a && viewSegNear(mine.value, a.view, a.gx, a.gy);
+  },
+});
+const dragLine = computed(() => {
+  const d = stroke.drag.value;
+  if (!d) return null;
+  const [x1, y1] = pos(d.from.view, ...d.from.dot);
+  const [x2, y2] = pos(d.from.view, ...d.at);
+  return { x1, y1, x2, y2 };
+});
 </script>
 
 <template>
@@ -126,10 +104,10 @@ function cancel() {
     :class="{ erase: tool === 'erase', locked: solved }"
     role="application"
     :aria-label="t('aria.viewsBoard')"
-    @pointerdown.prevent="down"
-    @pointermove="move"
-    @pointerup="up"
-    @pointercancel="cancel"
+    @pointerdown.prevent="stroke.down"
+    @pointermove="stroke.move"
+    @pointerup="stroke.up"
+    @pointercancel="stroke.cancel"
     @contextmenu.prevent
   >
     <g v-for="g in grids" :key="g.name">

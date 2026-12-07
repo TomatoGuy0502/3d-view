@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 import { svgPoint } from "../composables/svgPoint";
 import { useDrawing } from "../composables/useDrawing";
 import { useGame } from "../composables/useGame";
-import { buzz } from "../composables/useHaptics";
 import { useSpin } from "../composables/useSpin";
-import { C, KX, MY, nearestDot, toScreen } from "../game/board";
+import { useStroke } from "../composables/useStroke";
+import { C, KX, MY, nearestDot, segmentNear, toScreen } from "../game/board";
 import { segEnds, unitsBetween } from "../game/lattice";
 import { maxTh } from "../game/model";
 import { solidFaces } from "../game/solid";
@@ -13,7 +13,8 @@ import type { Pt } from "../game/types";
 import { t } from "../i18n";
 
 const { sol, tool, puzzle, mode } = useGame();
-const { mine, solved, marks, beginStroke, endStroke, drawLine, eraseAt } = useDrawing();
+const sheet = useDrawing();
+const { mine, solved, marks } = sheet;
 
 const PAD = 0.5;
 const VIEW_BOX = `${-PAD} ${-PAD} ${KX * C + PAD * 2} ${MY / 2 + PAD * 2}`;
@@ -26,11 +27,20 @@ const LEGEND = [
 ] as const;
 
 const svg = useTemplateRef("svg");
-/** the stroke in progress: a line is drawn from the last dot passed to each next one, (x,y) is the pointer */
-const drag = ref<{ from: Pt; x: number; y: number } | null>(null);
 /** how close the pointer must pass to a dot; a slope line runs 0.5 from the dots beside it */
 const reach = computed(() => (mode.value === "slope" ? 0.3 : 0.45));
-const erasing = ref(false);
+const at = (ev: PointerEvent) => svgPoint(svg.value!, ev);
+const stroke = useStroke<Pt>(sheet, {
+  start: (ev) => ({ dot: nearestDot(...at(ev)), at: at(ev) }),
+  reach(ev) {
+    const [x, y] = at(ev);
+    const dot = nearestDot(x, y);
+    const [dx, dy] = toScreen(...dot);
+    return { dot: Math.hypot(dx - x, dy - y) <= reach.value ? dot : null, at: [x, y] };
+  },
+  line: unitsBetween,
+  piece: (ev) => segmentNear(mine.value, ...at(ev)),
+});
 
 const ends = (key: string) => {
   const [p, q] = segEnds(key);
@@ -52,10 +62,10 @@ const faces = computed(() => {
   }));
 });
 const dragLine = computed(() => {
-  const d = drag.value;
+  const d = stroke.drag.value;
   if (!d) return null;
   const [x1, y1] = toScreen(...d.from);
-  return { x1, y1, x2: d.x, y2: d.y };
+  return { x1, y1, x2: d.at[0], y2: d.at[1] };
 });
 
 // Once solved, dragging turns the solid: it slides from where it was drawn to the middle of the board
@@ -76,45 +86,20 @@ const spunFaces = computed(() => {
   ]).faces(solid.value);
 });
 
+// once solved, a press turns the solid instead of drawing
 function down(ev: PointerEvent) {
+  if (stroke.down(ev)) return;
   svg.value!.setPointerCapture(ev.pointerId);
-  if (solved.value) return grab(ev);
-  const [x, y] = svgPoint(svg.value!, ev);
-  beginStroke();
-  if (tool.value === "erase" || ev.button === 2) {
-    // right button always erases
-    erasing.value = true;
-    eraseAt(x, y);
-  } else drag.value = { from: nearestDot(x, y), x, y };
+  grab(ev);
 }
-function move(ev: PointerEvent) {
-  if (spin(ev)) return;
-  const [x, y] = svgPoint(svg.value!, ev);
-  if (erasing.value) return eraseAt(x, y);
-  const d = drag.value;
-  if (!d) return;
-  d.x = x;
-  d.y = y;
-  const to = nearestDot(x, y);
-  const [tx, ty] = toScreen(...to);
-  if (Math.hypot(tx - x, ty - y) > reach.value || !unitsBetween(d.from, to)) return;
-  // drawn as soon as the dot is reached; the stroke goes on from there
-  drawLine(d.from, to);
-  buzz();
-  d.from = to;
-  endStroke();
-  if (solved.value) cancel();
-}
+const move = (ev: PointerEvent) => spin(ev) || stroke.move(ev);
 function up(ev: PointerEvent) {
-  move(ev); // the release point counts even if no move event preceded it
-  const stroke = drag.value || erasing.value;
-  cancel(); // also lets go of a turn
-  if (stroke) endStroke();
+  stroke.up(ev);
+  release();
 }
 function cancel() {
+  stroke.cancel();
   release();
-  drag.value = null;
-  erasing.value = false;
 }
 </script>
 

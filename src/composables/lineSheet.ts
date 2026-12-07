@@ -68,33 +68,30 @@ export function createLineSheet(play: Play, rules: Rules) {
             : null)),
   );
 
-  let strokeSaved = false;
-  /** one undo step per stroke, however many pieces it draws or erases */
-  function saveStroke() {
-    if (strokeSaved) return;
-    core.step();
-    strokeSaved = true;
-  }
-
   return {
     mine,
     marks,
     /** true once correct: the board takes no input until cleared */
     solved,
-    /** call on pointer down: a new stroke ends a hint and gets one undo step */
-    beginStroke() {
+    /**
+     * A new stroke: it ends a hint, and is one undo step however many pieces it draws or erases.
+     * Every change is kept and checked at once, so a stroke can solve the sheet midway.
+     */
+    stroke() {
       hinted.value = null;
-      strokeSaved = false;
-    },
-    endStroke: core.commit,
-    add(units: string[]) {
-      saveStroke();
-      for (const k of units) mine.value.add(k);
-    },
-    erase(key: string | null) {
-      if (!key) return;
-      saveStroke();
-      mine.value.delete(key);
+      let stepped = false;
+      const change = (edit: () => void) => {
+        if (!stepped) core.step();
+        stepped = true;
+        edit();
+        core.commit();
+      };
+      return {
+        add: (units: string[]) => change(() => units.forEach((k) => mine.value.add(k))),
+        erase(key: string | null) {
+          if (key) change(() => mine.value.delete(key));
+        },
+      };
     },
     undo: core.undo,
     clear: core.clear,

@@ -36,7 +36,8 @@ vp run build
 | `src/composables/useGame.ts`                                      | 三種玩法共用的狀態：玩法、難度、關卡、題目、訊息             |
 | `src/composables/sheet.ts`                                        | 三種玩法共用的作答邏輯：復原、存檔、對答案、顯示答案         |
 | `src/composables/lineSheet.ts`                                    | 畫線作答（畫立體圖、畫三視圖）：筆畫、提示                   |
-| `src/composables/useDrawing.ts` / `useReverse.ts` / `useBuild.ts` | 各玩法自己的作答狀態                                         |
+| `src/composables/useStroke.ts`                                    | 在畫板上按下、拖曳、放開：畫到經過的點、橡皮擦、一筆一步復原 |
+| `src/composables/useDrawing.ts` / `useReverse.ts` / `useBuild.ts` | 各玩法自己的作答                                             |
 | `src/components/`                                                 | 標題列、題目面板（三視圖 / 立體圖）、三種作答板、工具列      |
 | `test/`                                                           | 單元測試（`vp test`）                                        |
 

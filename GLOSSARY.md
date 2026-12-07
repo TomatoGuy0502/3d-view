@@ -7,5 +7,6 @@ Words the code and its reviews use for the game. Code names in brackets.
 - **Level**: a puzzle's number within a play and difficulty; the puzzle is generated from it alone.
 - **Place** (`Place`): one puzzle: a play, a difficulty and a level.
 - **Sheet**: the player's answer to the puzzle on screen: drawn line pieces, or stacked heights in build play.
+- **Stroke** (`useStroke`): one press, drag and release on a line board. It draws a line to each dot the pointer reaches (or erases what it passes over) and is one undo step.
 - **Mark** (`Solved`): how a puzzle was solved: 1 alone, 2 with the answer shown ("helped"). Solving alone replaces a helped mark, never the reverse.
 - **Progress** (`src/game/progress.ts`): what the player has done: the last place, a level per difficulty, the marks and the unfinished sheets. The only module that knows the save format.

@@ -124,10 +124,6 @@ export default {
     noteDraw: "Drag to rotate, double-click to reset.",
     noteReverse: "Drag the solid in the puzzle to rotate it, double-click to reset.",
     startHere: "Start from this dashed line.",
-    wrongDirection:
-      "That direction can't be drawn. Lines follow the three directions of the dots, or the two slanted directions of a slope.",
-    gridSlope: "Lines can only be horizontal, vertical or at 45°.",
-    gridFlat: "Lines can only be horizontal or vertical.",
     sheetHint:
       "Red: {extra} segments too many. Green dashes: one of the {missing} missing segments.",
     revealSheet:
