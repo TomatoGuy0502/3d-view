@@ -182,8 +182,8 @@ export function useGame() {
     setLevel: (n: number) => load(play.value, mode.value, n),
     prevLevel: () => load(play.value, mode.value, level.value - 1),
     nextLevel: () => load(play.value, mode.value, level.value + 1),
-    /** today's daily puzzles, at the first one not yet solved */
-    openDaily: () => openDay(today()),
+    /** on a level: today's daily puzzles, at the first one not yet solved; on a daily puzzle: back to the levels */
+    toggleDaily: () => (day.value ? resume() : openDay(today())),
     /** after a solve: the next level, the day's next unsolved puzzle, or back to the levels */
     next() {
       if (!day.value) return load(play.value, mode.value, level.value + 1);

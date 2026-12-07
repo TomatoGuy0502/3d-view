@@ -149,7 +149,7 @@ test("today's three daily puzzles in turn: no tutorial, a streak when all are do
     days: ["2026-12-06"],
   });
   const game = useGame();
-  game.openDaily();
+  game.toggleDaily();
   await Promise.resolve();
   expect([game.day.value, game.play.value, at.hash]).toEqual([
     "2026-12-07",
@@ -174,6 +174,10 @@ test("today's three daily puzzles in turn: no tutorial, a streak when all are do
   expect(save().days).toEqual(["2026-12-06", "2026-12-07"]);
   expect(save().lv).toEqual({ cube: 1 }); // the levels are where they were
   game.next();
+  expect([game.day.value, at.hash]).toEqual([null, "#reverse-cube-1"]);
+  game.toggleDaily(); // the calendar button opens today's puzzles, and a second press leaves them
+  expect(game.day.value).toBe("2026-12-07");
+  game.toggleDaily();
   expect([game.day.value, at.hash]).toEqual([null, "#reverse-cube-1"]);
 });
 

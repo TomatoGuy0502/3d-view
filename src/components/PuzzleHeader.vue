@@ -34,7 +34,7 @@ const {
   setLevel,
   prevLevel,
   nextLevel,
-  openDaily,
+  toggleDaily,
 } = useGame();
 /** how a solved puzzle is marked: alone, or with the answer shown */
 const MARK = { 1: Check, 2: Contrast } as const;
@@ -84,9 +84,9 @@ async function copyLink() {
     say(() => t("header.copyFailed"), "bad");
   }
 }
-function openToday() {
+function toggleToday() {
   menu.value!.close();
-  openDaily();
+  toggleDaily();
 }
 function pick(n: number) {
   menu.value!.close();
@@ -115,7 +115,7 @@ function pick(n: number) {
             }}<component :is="MARK[done]" v-if="done" :size="14" /></span
         ></span>
         <!-- today's puzzles wait inside this menu -->
-        <span v-if="daily.todayLeft" class="dot" :title="t('daily.waiting')"></span>
+        <span v-if="!day && daily.todayLeft" class="dot" :title="t('daily.waiting')"></span>
         <ChevronDown :size="16" />
       </button>
       <template v-else>
@@ -159,12 +159,16 @@ function pick(n: number) {
         class="today"
         :aria-pressed="!!day"
         :aria-label="
-          daily.todayLeft ? `${t('daily.open')} · ${t('daily.waiting')}` : t('daily.open')
+          day
+            ? t('tools.backToLevels')
+            : daily.todayLeft
+              ? `${t('daily.open')} · ${t('daily.waiting')}`
+              : t('daily.open')
         "
-        :title="t('daily.open')"
-        @click="openDaily"
+        :title="t(day ? 'tools.backToLevels' : 'daily.open')"
+        @click="toggleDaily"
       >
-        <CalendarDays :size="18" /><span v-if="daily.todayLeft" class="dot"></span>
+        <CalendarDays :size="18" /><span v-if="!day && daily.todayLeft" class="dot"></span>
       </button>
       <SettingsButton />
       <!-- the rules sit under the question panel unless room is short; then they are here -->
@@ -200,11 +204,14 @@ function pick(n: number) {
         <div class="body">
           <template v-if="section !== 'levels'">
             <h2>{{ t("header.gameMode") }}</h2>
-            <button v-if="compact" class="today wide" :aria-pressed="!!day" @click="openToday">
-              <CalendarDays :size="16" />{{ t("daily.open") }} ·
-              {{ t("daily.progress", { n: 3 - daily.todayLeft }) }} ·
-              {{ t("daily.streak", { n: daily.streak }) }}
-              <span v-if="daily.todayLeft" class="dot" :title="t('daily.waiting')"></span>
+            <button v-if="compact" class="today wide" :aria-pressed="!!day" @click="toggleToday">
+              <CalendarDays :size="16" />
+              <template v-if="day">{{ t("tools.backToLevels") }}</template>
+              <template v-else
+                >{{ t("daily.open") }} · {{ t("daily.progress", { n: 3 - daily.todayLeft }) }} ·
+                {{ t("daily.streak", { n: daily.streak }) }}</template
+              >
+              <span v-if="!day && daily.todayLeft" class="dot" :title="t('daily.waiting')"></span>
             </button>
             <!-- two separate choices, each under its own name: one play and one difficulty -->
             <div class="field">
