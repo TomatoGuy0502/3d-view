@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { useBuild } from "../src/composables/useBuild";
-import { connect, coop, type CoopMessage, type Link } from "../src/composables/useCoop";
+import { connect, coop, leave, type CoopMessage, type Link } from "../src/composables/useCoop";
 import { useDrawing } from "../src/composables/useDrawing";
 import {
   done,
@@ -263,7 +263,32 @@ test("a guest takes the host's puzzle and sheet over its own, and hears when the
   expect(useDrawing().mine.value.size).toBe(0);
   expect(save().draw["cube:3"]).toEqual([]); // kept as the host left it
   expect(message.value.text()).toBe(t("coop.joined"));
-  p.leave();
+  p.say({ bye: true });
   expect(coop.value).toBe("off");
   expect(message.value.text()).toBe(t("coop.left"));
+});
+
+test("a partner who drops out is waited for, and on coming back gets the host's puzzle and sheet", async () => {
+  await fresh({}, "#draw-cube-4");
+  const [a, b] = centred(sol.value.segs).keys;
+  const first = partner();
+  connect(first.link, true);
+  first.leave(); // the connection closed, with no goodbye: a phone put in the background
+  expect(coop.value).toBe("waiting");
+  expect(message.value.text()).toBe(t("coop.lost"));
+  useDrawing().stroke().add([a]); // drawing on alone meanwhile
+  await settle();
+  expect(first.sent).toHaveLength(1);
+  const again = partner();
+  connect(again.link, true);
+  expect(again.sent).toEqual([{ goto: "#draw-cube-4", set: [a] }]);
+  // the old connection closing late changes nothing
+  first.leave();
+  expect(coop.value).toBe("on");
+  useDrawing().stroke().add([b]);
+  await settle();
+  expect(again.sent.at(-1)).toEqual({ on: "#draw-cube-4", add: [b], del: [] });
+  leave();
+  expect(again.sent.at(-1)).toEqual({ bye: true });
+  expect(coop.value).toBe("off");
 });

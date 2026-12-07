@@ -104,6 +104,7 @@ export default {
     shared: "Invite sent. Waiting for your friend…",
     copied: "Invite link copied. Send it to a friend and wait for them…",
     ended: "You stopped playing together.",
+    lost: "Your friend dropped out. Waiting for them to come back… (the people button stops)",
     joining: "Connecting…",
     joined: "Connected! You are drawing on the same sheet.",
     left: "Your friend left. Playing on alone.",

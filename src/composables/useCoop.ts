@@ -9,7 +9,9 @@ import { follow, here, play, puzzle, say } from "./useGame";
  */
 export type CoopMessage =
   | { goto: string; set: string[] }
-  | { on: string; add: string[]; del: string[] };
+  | { on: string; add: string[]; del: string[] }
+  /** left on purpose: without it, a closed connection is a partner who may come back */
+  | { bye: true };
 
 /** a connection to the partner; useCoop never sees how it is made */
 export interface Link {
@@ -18,7 +20,7 @@ export interface Link {
   onClose(go: () => void): void;
 }
 
-/** "waiting" for a partner to open the invite; "on" while two draw on one sheet */
+/** "waiting" for a partner to open the invite or to come back; "on" while two draw on one sheet */
 export const coop = ref<"off" | "waiting" | "on">("off");
 
 const sheet = useDrawing();
@@ -71,7 +73,8 @@ function sync() {
 function receive(m: unknown) {
   if (typeof m !== "object" || !m) return;
   const g = m as Record<string, unknown>;
-  if (typeof g.goto === "string" && strings(g.set)) {
+  if (g.bye === true) end(() => t("coop.left"));
+  else if (typeof g.goto === "string" && strings(g.set)) {
     pending = { goto: g.goto, set: g.set };
     at = ""; // even the puzzle already open is loaded again, so sync takes the sheet
     follow(g.goto); // sync takes the sheet once the puzzle has loaded
@@ -88,12 +91,17 @@ function end(text: () => string) {
   link = null;
   pending = null;
   coop.value = "off";
-  stop?.();
+  // a moment first, so a goodbye still on its way gets out
+  const s = stop;
   stop = null;
+  if (s) setTimeout(s, 500);
   say(text, "bad");
 }
 
-/** two players are connected: the host sends its puzzle and sheet, the guest follows */
+/**
+ * Two players are connected, for the first time or again: the host sends its puzzle and sheet,
+ * the guest follows. shortcut: what the guest drew while cut off is lost to the host's sheet, fine for short drops.
+ */
 export function connect(l: Link, hosting: boolean) {
   link = l;
   at = "";
@@ -101,26 +109,58 @@ export function connect(l: Link, hosting: boolean) {
   coop.value = "on";
   greet = !hosting;
   l.onMessage(receive);
-  l.onClose(() => link === l && end(() => t("coop.left")));
+  // a phone puts a page in the background and its connection drops: wait for the partner to come back
+  l.onClose(() => {
+    if (link !== l) return;
+    link = null;
+    pending = null;
+    coop.value = "waiting";
+    say(() => t("coop.lost"), "bad");
+  });
   if (!hosting) return;
   sync();
   say(() => t("coop.joined"), "good");
 }
-export const leave = () => coop.value !== "off" && end(() => t("coop.ended"));
+export function leave() {
+  if (coop.value === "off") return;
+  link?.send({ bye: true });
+  end(() => t("coop.ended"));
+}
 
 /** left while PeerJS loaded (a call, so TypeScript does not narrow across the await) */
 const left = () => coop.value === "off";
+/** errors that no retry mends; any other is the network, and the peer tries again */
+const FATAL = new Set(["browser-incompatible", "invalid-id", "unavailable-id", "ssl-unavailable"]);
+const visible = () => document.visibilityState === "visible";
+
 // shortcut: PeerJS's free public signalling server, no uptime promise; host our own PeerServer if it fails players
 async function peer(id?: string) {
   const { Peer } = await import("peerjs");
-  return id ? new Peer(id) : new Peer();
+  const p = id ? new Peer(id) : new Peer();
+  // a phone drops the signalling server while the page is in the background: back on it once in front
+  const back = () => {
+    if (visible() && p.disconnected && !p.destroyed) p.reconnect();
+  };
+  p.on("disconnected", () => setTimeout(back, 1000));
+  document.addEventListener("visibilitychange", back);
+  p.on("error", (e) => FATAL.has(e.type) && !left() && end(() => t("coop.failed")));
+  stop = () => {
+    document.removeEventListener("visibilitychange", back);
+    p.destroy();
+  };
+  return p;
 }
-// shortcut: a partner who loses the network may not fire "close" until WebRTC times out, fine for a casual game
-const linkOf = (c: import("peerjs").DataConnection): Link => ({
-  send: (m) => void c.send(m),
-  onMessage: (go) => void c.on("data", go),
-  onClose: (go) => void c.on("close", go),
-});
+function linkOf(c: import("peerjs").DataConnection): Link {
+  // shortcut: a connection that died in the background is only noticed once the page is in front again
+  const check = () => visible() && !c.open && c.close();
+  document.addEventListener("visibilitychange", check);
+  c.on("close", () => document.removeEventListener("visibilitychange", check));
+  return {
+    send: (m) => void c.send(m),
+    onMessage: (go) => void c.on("data", go),
+    onClose: (go) => void c.on("close", go),
+  };
+}
 
 /** opens a room; `invite` gets the link that brings a partner into it, at once, while the click still counts for sharing */
 export async function host(invite: (url: string) => void) {
@@ -128,29 +168,47 @@ export async function host(invite: (url: string) => void) {
   const id = crypto.randomUUID();
   invite(`${location.origin}${location.pathname}?room=${id}${location.hash}`);
   const p = await peer(id);
-  if (left()) return p.destroy();
-  stop = () => p.destroy();
-  p.on("error", () => coop.value !== "on" && end(() => t("coop.failed")));
+  if (left()) return stop?.();
+  let current: import("peerjs").DataConnection | null = null;
   p.on("connection", (c) => {
-    // two players only: a third who opens the link is turned away
-    if (link) return c.close();
-    c.on("open", () => connect(linkOf(c), true));
+    c.on("open", () => {
+      // the newest connection wins: a partner coming back may find the old one not yet closed
+      // shortcut: so anyone else with the invite link can take the seat, fine while links go to friends
+      const old = current;
+      current = c;
+      connect(linkOf(c), true);
+      old?.close();
+    });
   });
 }
 
-/** joins the room `id`; `joined` runs once connected */
+/** joins the room `id`, and keeps knocking while the host is away; `joined` runs on each connect */
 export async function join(id: string, joined: () => void) {
   coop.value = "waiting";
   say(() => t("coop.joining"));
   const p = await peer();
-  if (left()) return p.destroy();
-  stop = () => p.destroy();
-  p.on("error", () => coop.value !== "on" && end(() => t("coop.failed")));
-  p.on("open", () => {
-    const c = p.connect(id, { reliable: true });
+  if (left()) return stop?.();
+  /** gives up after two minutes of knocking in front, with no answer */
+  let until = Date.now() + 120_000;
+  let knock: import("peerjs").DataConnection | null = null;
+  const dial = () => {
+    if (coop.value === "on" || !visible()) until = Date.now() + 120_000;
+    if (coop.value !== "waiting" || !visible() || p.disconnected || !p.open) return;
+    if (Date.now() > until) return end(() => t("coop.failed"));
+    // one knock at a time: a late one would take the host's seat from the one that got in
+    if (knock && !knock.open) knock.close();
+    // the host may be in the background, off the server: "peer-unavailable" then, and the next knock tries again
+    const c = (knock = p.connect(id, { reliable: true }));
     c.on("open", () => {
       connect(linkOf(c), false);
       joined();
     });
-  });
+  };
+  p.on("open", dial);
+  const knocking = setInterval(dial, 8000);
+  const close = stop;
+  stop = () => {
+    clearInterval(knocking);
+    close?.();
+  };
 }
