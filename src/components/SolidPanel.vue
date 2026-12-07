@@ -45,16 +45,7 @@ const solid = computed(() => solidFaces(puzzle.value));
 /** the turned solid, far faces first */
 const spunFaces = computed(() => {
   if (!spun.value) return [];
-  const { depth, xy } = lens(mid.value.c, mid.value.at, mid.value.at);
-  const at = (p: number[]) => xy(p).join(" ");
-  return solid.value
-    .filter((f) => depth(f.n) > 1e-6)
-    .sort((p, q) => depth(p.cell) - depth(q.cell))
-    .map((f) => ({
-      type: f.type,
-      points: f.pts.map(at).join(" "),
-      lines: f.lines.map(([p, q]) => `M${at(p)}L${at(q)}`).join(""),
-    }));
+  return lens(mid.value.c, mid.value.at, mid.value.at).faces(solid.value);
 });
 function down(ev: PointerEvent) {
   if (!solved.value) return;

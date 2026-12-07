@@ -1,13 +1,13 @@
 import { expect, test } from "vite-plus/test";
-import { centred, diff, KX, MY, onBoard, toScreen } from "./board";
-import { generate, puzzleFor } from "./generate";
-import { buildFaces, isoSolve } from "./iso";
-import { segEnds, shiftKey, unitsBetween } from "./lattice";
-import { blank, topsVisible, trim } from "./model";
-import { camera, HOME, solidFaces } from "./solid";
-import { countSolutions } from "./solver";
-import { viewSolution, viewUnits } from "./viewDrawing";
-import { gridEdges, views, viewSig } from "./views";
+import { centred, diff, KX, MY, onBoard, toScreen } from "../src/game/board";
+import { generate, puzzleFor } from "../src/game/generate";
+import { buildFaces, isoSolve } from "../src/game/iso";
+import { segEnds, shiftKey, unitsBetween } from "../src/game/lattice";
+import { blank, topsVisible, trim } from "../src/game/model";
+import { camera, HOME, solidFaces } from "../src/game/solid";
+import { countSolutions } from "../src/game/solver";
+import { viewSolution, viewUnits } from "../src/game/viewDrawing";
+import { gridEdges, views, viewSig } from "../src/game/views";
 
 test("a single cube draws as a hexagon with three inner edges", () => {
   const m = blank(1, 1);

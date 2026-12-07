@@ -70,19 +70,10 @@ const spunFaces = computed(() => {
   if (!spun.value || !shift) return [];
   const m = puzzle.value;
   const c = [m.W / 2, m.D / 2, maxTh(m) / 2];
-  const { depth, xy } = lens(c, toScreen(c[0] - c[2] + shift[0], c[1] + c[2] + shift[1]), [
+  return lens(c, toScreen(c[0] - c[2] + shift[0], c[1] + c[2] + shift[1]), [
     (KX * C) / 2,
     MY / 4,
-  ]);
-  const at = (p: number[]) => xy(p).join(" ");
-  return solid.value
-    .filter((f) => depth(f.n) > 1e-6)
-    .sort((p, q) => depth(p.cell) - depth(q.cell))
-    .map((f) => ({
-      type: f.type,
-      points: f.pts.map(at).join(" "),
-      lines: f.lines.map(([p, q]) => `M${at(p)}L${at(q)}`).join(""),
-    }));
+  ]).faces(solid.value);
 });
 
 function down(ev: PointerEvent) {

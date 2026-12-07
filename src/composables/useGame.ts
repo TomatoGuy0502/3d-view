@@ -1,6 +1,6 @@
 import { ref, shallowRef } from "vue";
 import { t } from "../i18n";
-import { puzzleFor } from "../game/generate";
+import { PLAYS, puzzleFor } from "../game/generate";
 import { isoSolve } from "../game/iso";
 import { loadSave, type Solved, updateSave } from "../game/storage";
 import type { IsoSolution, Mode, Model, Play } from "../game/types";
@@ -19,7 +19,6 @@ const FIRST: Record<Play, () => string> = {
   reverse: () => t("msg.first.reverse"),
   build: () => t("msg.first.build"),
 };
-const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
 
 // One game per page: state lives at module level so every component shares it.
 // What is common to all three plays is here; each play keeps its own answer sheet.
@@ -102,7 +101,11 @@ export function useGame() {
     tool,
     done,
     message,
-    setPlay: (pl: Play) => load(pl, mode.value, savedLevel(mode.value)),
+    setPlay: (pl: Play) => {
+      // build play is cubes only: open it at the cube level, so the slope level never overwrites it
+      const md = pl === "build" ? "cube" : mode.value;
+      load(pl, md, savedLevel(md));
+    },
     setMode: (md: Mode) => load(play.value, md, savedLevel(md)),
     setLevel: (n: number) => load(play.value, mode.value, n),
     prevLevel: () => load(play.value, mode.value, level.value - 1),

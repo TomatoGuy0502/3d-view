@@ -10,6 +10,7 @@ import {
 } from "@lucide/vue";
 import { ref, useTemplateRef, watch } from "vue";
 import { say, slot, useGame } from "../composables/useGame";
+import { PLAYS } from "../game/generate";
 import { compact } from "../composables/useMedia";
 import { loadSave, type Solved } from "../game/storage";
 import { t } from "../i18n";
@@ -21,7 +22,6 @@ import SettingsButton from "./SettingsButton.vue";
  * short (`compact`: a phone, either way up) play, difficulty and level share one button.
  */
 const { play, mode, level, done, setPlay, setMode, setLevel, prevLevel, nextLevel } = useGame();
-const PLAYS = ["draw", "reverse", "build"] as const;
 /** how a solved puzzle is marked: alone, or with the answer shown */
 const MARK = { 1: Check, 2: Contrast } as const;
 const markName = (m: Solved) => t(m === 1 ? "header.solved" : "header.helped");

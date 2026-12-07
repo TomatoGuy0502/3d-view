@@ -91,7 +91,7 @@ export function generate(
   return last;
 }
 
-const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
+export const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
 
 /**
  * The puzzle of one play at one level. Each play has its own sequence, and a later play never

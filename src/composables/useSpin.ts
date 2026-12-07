@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import { camera, HOME } from "../game/solid";
+import { camera, HOME, type SolidFace } from "../game/solid";
 import type { Pt } from "../game/types";
 
 const STEP = Math.PI / 12;
@@ -104,11 +104,24 @@ export function useSpin() {
     lens(c: number[], from: Pt, to: Pt) {
       const cam = camera(yaw.value, pitch.value);
       const at = from.map((v, i) => v + (to[i] - v) * slide.value);
+      /** larger is nearer the viewer */
+      const depth = (p: number[]) =>
+        p[0] * cam.toward[0] + p[1] * cam.toward[1] + p[2] * cam.toward[2];
+      const xy = (p: number[]) =>
+        cam.flat([p[0] - c[0], p[1] - c[1], p[2] - c[2]]).map((v, i) => v + at[i]) as Pt;
+      const svg = (p: number[]) => xy(p).join(" ");
       return {
-        /** larger is nearer the viewer */
-        depth: (p: number[]) => p[0] * cam.toward[0] + p[1] * cam.toward[1] + p[2] * cam.toward[2],
-        xy: (p: number[]) =>
-          cam.flat([p[0] - c[0], p[1] - c[1], p[2] - c[2]]).map((v, i) => v + at[i]) as Pt,
+        xy,
+        /** the faces turned toward the viewer, far ones first: polygon points and crease path */
+        faces: (solid: SolidFace[]) =>
+          solid
+            .filter((f) => depth(f.n) > 1e-6)
+            .sort((p, q) => depth(p.cell) - depth(q.cell))
+            .map((f) => ({
+              type: f.type,
+              points: f.pts.map(svg).join(" "),
+              lines: f.lines.map(([p, q]) => `M${svg(p)}L${svg(q)}`).join(""),
+            })),
       };
     },
   };

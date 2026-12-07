@@ -37,5 +37,6 @@ vp run build
 | `src/composables/lineSheet.ts`                                    | 畫線作答的共用邏輯：復原、存檔、對答案、提示            |
 | `src/composables/useDrawing.ts` / `useReverse.ts` / `useBuild.ts` | 各玩法自己的作答狀態                                    |
 | `src/components/`                                                 | 標題列、題目面板（三視圖 / 立體圖）、三種作答板、工具列 |
+| `test/`                                                           | 單元測試（`vp test`）                                   |
 
 `src/game` 不依賴 Vue 或 DOM，可以直接單元測試。

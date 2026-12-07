@@ -81,17 +81,13 @@ const turned = computed(() => {
   if (!spun.value) return null;
   const m = model.value;
   const c = [FLOOR / 2, FLOOR / 2, Math.max(...m.h.flat()) / 2];
-  const { depth, xy } = lens(c, toScreen(c[0] - c[2], c[1] + c[2]), [
+  const { xy, faces } = lens(c, toScreen(c[0] - c[2], c[1] + c[2]), [
     FLOOR * C,
     (TOP + FLOOR / 2 + 0.4) / 2,
   ]);
-  const at = (p: number[]) => xy(p).join(",");
   return {
-    tiles: tiles.map((t) => t.corners.map(([x, y]) => at([x, y, 0])).join(" ")),
-    faces: solidFaces(m)
-      .filter((f) => depth(f.n) > 1e-6)
-      .sort((p, q) => depth(p.cell) - depth(q.cell))
-      .map((f) => ({ type: f.type, points: f.pts.map(at).join(" ") })),
+    tiles: tiles.map((t) => t.corners.map(([x, y]) => xy([x, y, 0]).join(",")).join(" ")),
+    faces: faces(solidFaces(m)),
     labels: LABELS.map(([s, x, y]) => ({ s, at: xy([x, y, 0]) })),
   };
 });

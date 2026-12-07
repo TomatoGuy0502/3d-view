@@ -108,7 +108,8 @@ function undo() {
   heights.value = prev;
   dropped.value = null;
   save();
-  settle();
+  // a solved state brought back was marked when first reached: keep that mark, no new cheer
+  settle(false);
 }
 function clear() {
   if (!built.value) return;

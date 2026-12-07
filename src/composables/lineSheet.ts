@@ -123,7 +123,8 @@ export function createLineSheet(name: Play, rules: Rules) {
       mine.value = new Set(prev);
       touched();
       save();
-      settle();
+      // a solved state brought back was marked when first reached: keep that mark, no new cheer
+      settle(false);
     },
     clear() {
       if (!mine.value.size) return;
