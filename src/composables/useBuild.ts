@@ -1,10 +1,9 @@
 import { computed, ref, watch } from "vue";
 import { blank, trim } from "../game/model";
-import { loadSave, updateSave } from "../game/storage";
 import type { Model } from "../game/types";
 import { gridEdges, views } from "../game/views";
 import { t } from "../i18n";
-import { level, markDone, play, puzzle, say, slot, tool } from "./useGame";
+import { level, markDone, place, play, progress, puzzle, say, tool } from "./useGame";
 import { buzz } from "./useHaptics";
 
 // Build play: stack cubes on an N×N floor until the three views match
@@ -60,7 +59,7 @@ function pushHistory() {
   if (history.length > 200) history.shift();
 }
 function save() {
-  updateSave((s) => ((s.build ??= {})[slot()] = heights.value));
+  progress.keepSheet(place(), heights.value);
 }
 
 /** called after every change: a correct build is accepted at once and locks until cleared */
@@ -75,7 +74,7 @@ watch(
   puzzle,
   () => {
     if (play.value !== "build") return;
-    heights.value = loadSave().build?.[slot()] ?? empty();
+    heights.value = (progress.sheet(place()) as number[][] | undefined) ?? empty();
     history = [];
     shown.value = false;
     dropped.value = null;

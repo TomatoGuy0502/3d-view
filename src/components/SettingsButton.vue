@@ -4,7 +4,7 @@ import { ref, useTemplateRef } from "vue";
 import { I18nT } from "vue-i18n";
 import { canBuzz, haptics } from "../composables/useHaptics";
 import { dark, toggleTheme } from "../composables/useTheme";
-import { updateSave } from "../game/storage";
+import { progress } from "../composables/useGame";
 import { LANGUAGES, type Locale, locale, setLocale, t } from "../i18n";
 
 /** The gear in the top bar and the dialog it opens: what is set once, not per puzzle */
@@ -31,12 +31,7 @@ async function install() {
 
 function forget() {
   if (!confirm(t("settings.confirmReset"))) return;
-  updateSave((s) => {
-    delete s.done;
-    delete s.draw;
-    delete s.build;
-    delete s.lv;
-  });
+  progress.forget();
   // every board reads its save as it loads
   location.reload();
 }

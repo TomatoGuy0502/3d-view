@@ -2,7 +2,7 @@ import { ref, shallowRef } from "vue";
 import { t } from "../i18n";
 import { PLAYS, puzzleFor } from "../game/generate";
 import { isoSolve } from "../game/iso";
-import { loadSave, type Solved, updateSave } from "../game/storage";
+import { createProgress, type Place, type Solved } from "../game/progress";
 import type { IsoSolution, Mode, Model, Play } from "../game/types";
 
 export type Tool = "draw" | "erase";
@@ -34,13 +34,13 @@ export const done = ref<0 | Solved>(0);
 /** `text` is made on every render, so the message follows a change of language */
 export const message = ref<{ text: () => string; kind: MessageKind }>({ text: () => "", kind: "" });
 
-/**
- * save key of the current puzzle; draw play keeps the POC's "mode:level".
- * The other plays use "@" since their puzzles changed: saves under the old "play:" keys are ignored.
- */
-export const slot = (n = level.value) =>
-  (play.value === "draw" ? "" : play.value + "@") + mode.value + ":" + n;
-const savedLevel = (md: Mode) => loadSave().lv?.[md] ?? 1;
+/** what the player has done, kept in this browser (read on each call: blocked storage only forgets) */
+export const progress = createProgress({
+  getItem: (k) => localStorage.getItem(k),
+  setItem: (k, v) => localStorage.setItem(k, v),
+});
+/** the puzzle on screen */
+export const place = (): Place => ({ play: play.value, mode: mode.value, level: level.value });
 
 export function say(text: () => string, kind: MessageKind = "") {
   message.value = { text, kind };
@@ -53,10 +53,7 @@ export const cheers = ref(0);
  */
 export function markDone(cheer = true, helped = false) {
   if (cheer) cheers.value++;
-  // loading keeps the mark it was saved with; solving alone later replaces a helped mark, never the reverse
-  const mark = !cheer && done.value ? done.value : helped && done.value !== 1 ? 2 : 1;
-  done.value = mark;
-  updateSave((s) => ((s.done ??= {})[slot()] = mark));
+  done.value = progress.solve(place(), helped, !cheer);
 }
 
 function load(pl: Play, md: Mode, n: number) {
@@ -65,13 +62,9 @@ function load(pl: Play, md: Mode, n: number) {
   level.value = Math.max(1, n);
   puzzle.value = puzzleFor(pl, mode.value, level.value);
   sol.value = isoSolve(puzzle.value)!; // generate only returns shapes isoSolve can draw
-  done.value = loadSave().done?.[slot()] ?? 0;
+  done.value = progress.mark(place());
   tool.value = "draw";
-  updateSave((s) => {
-    s.play = pl;
-    s.mode = mode.value;
-    (s.lv ??= {})[mode.value] = level.value;
-  });
+  progress.open(place());
   say((level.value === 1 ? FIRST : INTRO)[pl]);
   // the address always names the puzzle on screen, so copying it shares that puzzle
   history.replaceState(null, "", `#${pl}-${mode.value}-${level.value}`);
@@ -84,9 +77,9 @@ function linked(): boolean {
   return !!m;
 }
 if (!linked()) {
-  const s = loadSave();
-  const md = s.mode === "slope" ? "slope" : "cube";
-  load(PLAYS.find((p) => p === s.play) ?? "draw", md, savedLevel(md));
+  const last = progress.last();
+  const md = last.mode === "slope" ? "slope" : "cube";
+  load(PLAYS.find((p) => p === last.play) ?? "draw", md, progress.level(md));
 }
 // a link opened in the tab the game is already in
 addEventListener("hashchange", linked);
@@ -104,9 +97,9 @@ export function useGame() {
     setPlay: (pl: Play) => {
       // build play is cubes only: open it at the cube level, so the slope level never overwrites it
       const md = pl === "build" ? "cube" : mode.value;
-      load(pl, md, savedLevel(md));
+      load(pl, md, progress.level(md));
     },
-    setMode: (md: Mode) => load(play.value, md, savedLevel(md)),
+    setMode: (md: Mode) => load(play.value, md, progress.level(md)),
     setLevel: (n: number) => load(play.value, mode.value, n),
     prevLevel: () => load(play.value, mode.value, level.value - 1),
     nextLevel: () => load(play.value, mode.value, level.value + 1),

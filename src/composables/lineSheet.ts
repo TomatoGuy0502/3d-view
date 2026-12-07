@@ -1,8 +1,7 @@
 import { ref, shallowRef, watch } from "vue";
-import { loadSave, updateSave } from "../game/storage";
 import type { Play, Pt } from "../game/types";
 import { t } from "../i18n";
-import { markDone, play, puzzle, say, slot } from "./useGame";
+import { markDone, place, play, progress, puzzle, say } from "./useGame";
 
 /** Feedback painted on the sheet; cleared as soon as the player draws again */
 export interface Marks {
@@ -46,7 +45,7 @@ export function createLineSheet(name: Play, rules: Rules) {
     strokeSaved = true;
   }
   function save() {
-    updateSave((s) => ((s.draw ??= {})[slot()] = [...mine.value]));
+    progress.keepSheet(place(), [...mine.value]);
   }
   /** the answer was asked for: it stays on the sheet, as marks, until the puzzle changes or is cleared */
   let shown = false;
@@ -83,7 +82,7 @@ export function createLineSheet(name: Play, rules: Rules) {
     puzzle,
     () => {
       if (play.value !== name) return;
-      const saved = loadSave().draw?.[slot()] ?? [];
+      const saved = (progress.sheet(place()) as string[] | undefined) ?? [];
       mine.value = new Set(rules.tidy?.(saved) ?? saved);
       history = [];
       shown = false;

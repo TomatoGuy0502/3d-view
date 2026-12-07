@@ -9,10 +9,10 @@ import {
   Link,
 } from "@lucide/vue";
 import { ref, useTemplateRef, watch } from "vue";
-import { say, slot, useGame } from "../composables/useGame";
+import { progress, say, useGame } from "../composables/useGame";
 import { PLAYS } from "../game/generate";
 import { compact } from "../composables/useMedia";
-import { loadSave, type Solved } from "../game/storage";
+import type { Solved } from "../game/progress";
 import { t } from "../i18n";
 import RulesList from "./RulesList.vue";
 import SettingsButton from "./SettingsButton.vue";
@@ -35,24 +35,22 @@ const rules = useTemplateRef("rules");
 /** what the dialog shows: play and difficulty, the levels, or both under the one compact button */
 const section = ref<"mode" | "levels" | "both">("both");
 const levels = ref<{ n: number; done: 0 | Solved }[]>([]);
-let solved: Record<string, Solved> = {};
+let solved = new Map<number, Solved>();
 /** how many puzzles of this play and difficulty are solved, by mark */
 const tally = ref({ 1: 0, 2: 0 });
 /** show `rows` more rows of levels */
 function more(rows: number) {
   for (let n = levels.value.length + 1, end = n + rows * PER_ROW; n < end; n++)
-    levels.value.push({ n, done: solved[slot(n)] ?? 0 });
+    levels.value.push({ n, done: solved.get(n) ?? 0 });
 }
 function fillLevels() {
-  solved = loadSave().done ?? {};
-  const prefix = slot(0).slice(0, -1);
+  solved = progress.marks(play.value, mode.value);
   let top = level.value;
   tally.value = { 1: 0, 2: 0 };
-  for (const k in solved)
-    if (k.startsWith(prefix)) {
-      top = Math.max(top, Number(k.slice(prefix.length)));
-      tally.value[solved[k]]++;
-    }
+  for (const [n, m] of solved) {
+    top = Math.max(top, n);
+    tally.value[m]++;
+  }
   levels.value = [];
   more(Math.max(4, Math.ceil((top + 1) / PER_ROW) + 1));
 }
