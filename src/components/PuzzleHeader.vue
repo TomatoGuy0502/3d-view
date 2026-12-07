@@ -8,11 +8,13 @@ import {
   CircleQuestionMark,
   Contrast,
   Link,
+  Users,
 } from "@lucide/vue";
 import { ref, useTemplateRef, watch } from "vue";
 import { progress, say, useGame } from "../composables/useGame";
 import { PLAYS } from "../game/generate";
 import { compact } from "../composables/useMedia";
+import { coop, host, leave } from "../composables/useCoop";
 import type { Solved } from "../game/progress";
 import { t } from "../i18n";
 import RulesList from "./RulesList.vue";
@@ -83,6 +85,26 @@ async function copyLink() {
   } catch {
     say(() => t("header.copyFailed"), "bad");
   }
+}
+/** play together: open a room and pass its link on, or leave the one open */
+function together() {
+  if (coop.value !== "off") return leave();
+  void host(async (url) => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: t("title"), url });
+        return say(() => t("coop.shared"));
+      }
+    } catch {
+      // the share sheet was closed: copy the link instead
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      say(() => t("coop.copied"));
+    } catch {
+      say(() => t("header.copyFailed"), "bad");
+    }
+  });
 }
 function toggleToday() {
   menu.value!.close();
@@ -169,6 +191,17 @@ function pick(n: number) {
         @click="toggleDaily"
       >
         <CalendarDays :size="18" /><span v-if="!day && daily.todayLeft" class="dot"></span>
+      </button>
+      <!-- playing together is draw play only -->
+      <button
+        v-if="play === 'draw' || coop !== 'off'"
+        class="together"
+        :aria-pressed="coop !== 'off'"
+        :aria-label="t(coop === 'off' ? 'coop.invite' : 'coop.leave')"
+        :title="t(coop === 'off' ? 'coop.invite' : 'coop.leave')"
+        @click="together"
+      >
+        <Users :size="18" />
       </button>
       <SettingsButton />
       <!-- the rules sit under the question panel unless room is short; then they are here -->
@@ -404,6 +437,9 @@ h2 {
 /* the calendar: today's three puzzles; a dot while some are still to do */
 .today {
   position: relative;
+  padding: 7px 10px;
+}
+.together {
   padding: 7px 10px;
 }
 .today.wide {

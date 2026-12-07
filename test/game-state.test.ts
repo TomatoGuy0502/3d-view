@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { useBuild } from "../src/composables/useBuild";
+import { connect, coop, type CoopMessage, type Link } from "../src/composables/useCoop";
 import { useDrawing } from "../src/composables/useDrawing";
 import {
   done,
@@ -18,6 +19,7 @@ import { segEnds, unitsBetween } from "../src/game/lattice";
 import type { Pt } from "../src/game/types";
 import { viewSolution } from "../src/game/viewDrawing";
 import { views } from "../src/game/views";
+import { t } from "../src/i18n";
 
 /** a new game on an in-memory store, opened at `hash` on 2026-12-07; returns what it keeps and where it points */
 async function fresh(save: object = {}, hash = "") {
@@ -194,4 +196,74 @@ test("a daily link: a day to come opens today's, and a day made up later keeps t
   expect(game.daily.value.solved).toHaveLength(3);
   expect([save().days, game.daily.value.streak]).toEqual([undefined, 0]);
   expect(message.value.text()).toBe("All three puzzles of this day are done.");
+});
+
+/** a partner on the other end of a link: what this side sent, and a way to send it something */
+function partner() {
+  const sent: CoopMessage[] = [];
+  let hear: (m: unknown) => void = () => {};
+  let close = () => {};
+  const link: Link = {
+    send: (m) => void sent.push(structuredClone(m)),
+    onMessage: (go) => void (hear = go),
+    onClose: (go) => void (close = go),
+  };
+  return { link, sent, say: (m: unknown) => hear(m), leave: () => close() };
+}
+const settle = () => new Promise((r) => setTimeout(r));
+
+test("playing together: strokes go both ways and merge, undo is sent, a new puzzle is followed", async () => {
+  await fresh({}, "#draw-cube-5");
+  const sheet = useDrawing();
+  const [a, b, c] = centred(sol.value.segs).keys;
+  sheet.stroke().add([a]);
+  const p = partner();
+  connect(p.link, true);
+  expect(p.sent).toEqual([{ goto: "#draw-cube-5", set: [a] }]);
+
+  sheet.stroke().add([b]);
+  await settle();
+  expect(p.sent.at(-1)).toEqual({ on: "#draw-cube-5", add: [b], del: [] });
+  // the partner's stroke joins this one, and is not sent back
+  p.say({ on: "#draw-cube-5", add: [c], del: [a] });
+  await settle();
+  expect([...sheet.mine.value].sort()).toEqual([b, c].sort());
+  expect(p.sent).toHaveLength(2);
+  // a stroke for another puzzle, or not a stroke at all, is dropped
+  p.say({ on: "#draw-cube-6", add: ["x"], del: [] });
+  p.say({ on: "#draw-cube-5", add: [1], del: [] });
+  sheet.undo(); // back to before this side's last stroke: the partner's change goes too
+  await settle();
+  expect(p.sent.at(-1)).toEqual({ on: "#draw-cube-5", add: [a], del: [b, c] });
+
+  // the partner opens another puzzle: this side follows, with the partner's sheet
+  p.say({ goto: "#draw-cube-7", set: [b] });
+  await settle();
+  expect(level.value).toBe(7);
+  expect([...sheet.mine.value]).toEqual([b]);
+  expect(p.sent).toHaveLength(3);
+  // this side opens one: the partner is told
+  useGame().nextLevel();
+  await settle();
+  expect(p.sent.at(-1)).toMatchObject({ goto: "#draw-cube-8" });
+  // another play ends it
+  useGame().setPlay("reverse");
+  await settle();
+  expect(coop.value).toBe("off");
+});
+
+test("a guest takes the host's puzzle and sheet over its own, and hears when the host leaves", async () => {
+  const { save } = await fresh({}, "#draw-cube-3");
+  useDrawing().stroke().add(centred(sol.value.segs).keys.slice(0, 2));
+  const p = partner();
+  connect(p.link, false);
+  expect(p.sent).toEqual([]);
+  p.say({ goto: "#draw-cube-3", set: [] });
+  await settle();
+  expect(useDrawing().mine.value.size).toBe(0);
+  expect(save().draw["cube:3"]).toEqual([]); // kept as the host left it
+  expect(message.value.text()).toBe(t("coop.joined"));
+  p.leave();
+  expect(coop.value).toBe("off");
+  expect(message.value.text()).toBe(t("coop.left"));
 });

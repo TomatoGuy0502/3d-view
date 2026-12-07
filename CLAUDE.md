@@ -37,6 +37,7 @@ pnpm build                              # vue-tsc -b && vp build
 - Daily puzzles are a `Place` with a `day` (`"2026-12-07"`, local date via `game/day.ts`): `dailyPuzzle` seeds from the date, Progress keeps them under `daily@<day>:<play>` and counts the streak (`finishDay` only when solved on that day). `startGame` takes a clock for tests. `tutorial` (level 1 only, never daily) gates the tracing and the build guide.
 - Each play has a **sheet** (the player's answer). `sheet.ts` is the shared core: undo, keeping the sheet, the solved check and its mark, the shown answer. It reloads itself by watching `puzzle`, so a load is visible only after the watcher flush (`await Promise.resolve()` in tests).
 - `lineSheet.ts` builds the draw and reverse sheets on that core (`useDrawing`, `useReverse`); `useBuild.ts` builds the build sheet.
+- `useCoop.ts` is playing together (draw play only), over PeerJS loaded on demand. It sees the partner only through a `Link`, so tests script one. Strokes go as diffs (`add`/`del`) against what the partner last knew, a new puzzle as `goto` with the whole sheet. Room id is in `?room=`, outside the hash.
 - `useStroke.ts` owns press, drag and release on the line boards. Each board supplies only a `Pen`: which dot is under the pointer, which piece is near it.
 - `useSpin.ts` turns a solved solid; `lens().faces()` gives the faces to paint, far first.
 - Marks: 1 = solved alone, 2 = finished with the answer shown. Solving alone replaces a helped mark, never the reverse. A sheet that is only loaded or brought back by undo keeps its mark.

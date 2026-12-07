@@ -118,8 +118,11 @@ function load(pl: Play, md: Mode, n: number, d: string | null = null) {
   const intro = (tutorial.value ? FIRST : INTRO)[pl];
   say(d ? () => t("daily.intro", { intro: intro() }) : intro);
   // the address always names the puzzle on screen, so copying it shares that puzzle
-  address.write(d ? `#daily-${d}-${pl}` : `#${pl}-${mode.value}-${level.value}`);
+  address.write(here());
 }
+/** the address of the puzzle on screen: "#reverse-slope-12" or "#daily-2026-12-07-reverse" */
+export const here = () =>
+  day.value ? `#daily-${day.value}-${play.value}` : `#${play.value}-${mode.value}-${level.value}`;
 /** back to the levels, where the player left off */
 function resume() {
   const last = progress.last();
@@ -136,8 +139,7 @@ function openDay(d: string, pl?: Play) {
  * The puzzle a link points at: a level ("#reverse-slope-12", generated from its number alone) or
  * a daily puzzle ("#daily-2026-12-07-reverse"; a day yet to come, or no real day, opens today's).
  */
-function linked(): boolean {
-  const at = address.read();
+function linked(at = address.read()): boolean {
   const m = /^#(draw|reverse|build)-(cube|slope)-(\d{1,6})$/.exec(at);
   if (m) load(m[1] as Play, m[2] as Mode, Number(m[3]));
   const dm = /^#daily-([\d-]+)-(draw|reverse|build)$/.exec(at);
@@ -155,8 +157,10 @@ export function startGame(store: Store, at: Address, clock = () => new Date()) {
   address = at;
   now = clock;
   if (!linked()) resume();
-  at.onChange(linked);
+  at.onChange(() => linked());
 }
+/** opens the puzzle `hash` names, as a link would; anything else is ignored */
+export const follow = (hash: string) => linked(hash);
 
 export function useGame() {
   return {

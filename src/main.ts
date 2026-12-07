@@ -2,6 +2,7 @@ import { useTitle } from "@vueuse/core";
 import { createApp, watchEffect } from "vue";
 import "./style.css";
 import App from "./App.vue";
+import { join } from "./composables/useCoop";
 import { startGame } from "./composables/useGame";
 import { i18n, locale, t } from "./i18n";
 
@@ -15,6 +16,9 @@ startGame(
     onChange: (go) => addEventListener("hashchange", go),
   },
 );
+// an invite: join the room, then drop it from the address so a reload does not knock on a closed room
+const room = new URLSearchParams(location.search).get("room");
+if (room) void join(room, () => history.replaceState(null, "", location.pathname + location.hash));
 useTitle(() => t("title"));
 watchEffect(() => (document.documentElement.lang = locale.value));
 

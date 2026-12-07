@@ -40,6 +40,7 @@ vp run build
 | `src/composables/lineSheet.ts`                                    | 畫線作答（畫立體圖、畫三視圖）：筆畫、提示                                                                             |
 | `src/composables/useStroke.ts`                                    | 在畫板上按下、拖曳、放開：畫到經過的點、橡皮擦、一筆一步復原                                                           |
 | `src/composables/useDrawing.ts` / `useReverse.ts` / `useBuild.ts` | 各玩法自己的作答                                                                                                       |
+| `src/composables/useCoop.ts`                                      | 一起玩（只有畫立體圖）：用 PeerJS 連兩人，同步題目和作答                                                               |
 | `src/components/`                                                 | 標題列、題目面板（三視圖 / 立體圖）、三種作答板、工具列                                                                |
 | `test/`                                                           | 單元測試（`vp test`）                                                                                                  |
 

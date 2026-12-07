@@ -98,6 +98,18 @@ export default {
     viewsBoard: "Three-view board",
   },
   toast: { newer: "A new version is out", reload: "Reload", close: "Close" },
+  coop: {
+    invite: "Play together",
+    leave: "Stop playing together",
+    shared: "Invite sent. Waiting for your friend…",
+    copied: "Invite link copied. Send it to a friend and wait for them…",
+    ended: "You stopped playing together.",
+    joining: "Connecting…",
+    joined: "Connected! You are drawing on the same sheet.",
+    left: "Your friend left. Playing on alone.",
+    drawOnly: "Playing together works in draw play only, so it has ended.",
+    failed: "Could not connect. Open the invite link again.",
+  },
   daily: {
     title: "Daily puzzles",
     open: "Today's puzzles",

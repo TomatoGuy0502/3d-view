@@ -90,6 +90,18 @@ const zhHant: typeof en = {
     viewsBoard: "三視圖畫板",
   },
   toast: { newer: "有新版本", reload: "重新整理", close: "關閉" },
+  coop: {
+    invite: "一起玩",
+    leave: "結束一起玩",
+    shared: "邀請連結已送出，等對方加入…",
+    copied: "邀請連結已複製，傳給朋友，等對方加入…",
+    ended: "已結束一起玩。",
+    joining: "正在連線…",
+    joined: "連上了！一起畫同一張圖吧。",
+    left: "對方離開了，繼續一個人玩。",
+    drawOnly: "一起玩只有畫立體圖，已結束一起玩。",
+    failed: "連不上，請再開一次邀請連結。",
+  },
   daily: {
     title: "今日一題",
     open: "今日一題",

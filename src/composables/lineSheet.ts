@@ -93,6 +93,12 @@ export function createLineSheet(play: Play, rules: Rules) {
         },
       };
     },
+    /** the sheet as a partner left it: kept and checked, but not an undo step of this player's */
+    replace(keys: string[]) {
+      hinted.value = null;
+      mine.value = new Set(keys);
+      core.commit();
+    },
     undo: core.undo,
     clear: core.clear,
     hint() {
