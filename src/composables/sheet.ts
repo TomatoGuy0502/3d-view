@@ -37,8 +37,9 @@ export function createSheet<T>(rules: SheetRules<T>) {
   function settle(cheer: boolean) {
     solved.value = !rules.isBlank(sheet.value) && rules.right(sheet.value);
     if (!solved.value) return;
-    markDone(cheer, shown.value);
     say(rules.solvedText, "good");
+    // after the message: finishing the last daily puzzle of a day says so instead
+    markDone(cheer, shown.value);
   }
 
   watch(

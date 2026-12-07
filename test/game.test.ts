@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { centred, diff, KX, MY, onBoard, toScreen } from "../src/game/board";
-import { generate, puzzleFor } from "../src/game/generate";
+import { dayOf, isDay, prevDay } from "../src/game/day";
+import { dailyPuzzle, generate, puzzleFor } from "../src/game/generate";
 import { buildFaces, isoSolve } from "../src/game/iso";
 import { segEnds, shiftKey, unitsBetween } from "../src/game/lattice";
 import { blank, topsVisible, trim } from "../src/game/model";
@@ -154,4 +155,33 @@ test("a drawing off the board is moved back onto it", () => {
   const far = ["9,-1,0", "10,-1,1"]; // columns 8 to 10 of the old, wider board
   expect(onBoard(far)).toBe(false);
   expect(onBoard(centred(new Set(far)).keys)).toBe(true);
+});
+
+test("days: the player's own date, real dates only, and the day before across months and years", () => {
+  expect(dayOf(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  expect(dayOf(new Date(2026, 0, 6, 0, 1))).toBe("2026-01-06");
+  expect([isDay("2026-12-07"), isDay("2026-02-30"), isDay("2026-1-5"), isDay("x")]).toEqual([
+    true,
+    false,
+    false,
+    false,
+  ]);
+  expect(prevDay("2026-03-01")).toBe("2026-02-28");
+  expect(prevDay("2026-01-01")).toBe("2025-12-31");
+});
+
+test("each day has three different cube puzzles of the middle size, the same for everyone", () => {
+  let day = "2026-12-31";
+  for (let i = 0; i < 40; i++, day = prevDay(day)) {
+    const [d, r, b] = (["draw", "reverse", "build"] as const).map((p) => dailyPuzzle(p, day));
+    expect(dailyPuzzle("draw", day)).toEqual(d);
+    expect(new Set([d, r, b].map((m) => JSON.stringify(m))).size).toBe(3);
+    for (const m of [d, r, b]) {
+      expect(Math.max(m.W, m.D)).toBeLessThanOrEqual(3);
+      expect(m.s.flat().every((s) => s === "")).toBe(true);
+    }
+    expect(countSolutions(d, false, 20000)).toBe(1);
+    expect(topsVisible(r)).toBe(true);
+  }
+  expect(dailyPuzzle("draw", "2026-12-07")).not.toEqual(dailyPuzzle("draw", "2026-12-08"));
 });

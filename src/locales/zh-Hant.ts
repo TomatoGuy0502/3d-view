@@ -26,6 +26,7 @@ const zhHant: typeof en = {
     copyLink: "複製第 {n} 題的連結",
     copied: "已複製這一題的連結，貼給別人就能打開同一題。",
     copyFailed: "複製不了，請直接複製網址列的網址。",
+    copyDaily: "複製這一題的連結",
   },
   settings: {
     title: "設定",
@@ -55,6 +56,7 @@ const zhHant: typeof en = {
     hint: "提示",
     reveal: "看答案",
     next: "下一題",
+    backToLevels: "回到關卡",
   },
   panel: {
     views: "題目 · 三視圖",
@@ -88,6 +90,16 @@ const zhHant: typeof en = {
     viewsBoard: "三視圖畫板",
   },
   toast: { newer: "有新版本", reload: "重新整理", close: "關閉" },
+  daily: {
+    title: "今日一題",
+    open: "今日一題",
+    waiting: "今天的題目還沒做完",
+    progress: "完成 {n}/3",
+    streak: "連續 {n} 天",
+    intro: "今日一題：{intro}",
+    complete: "今日完成！連續 {n} 天。",
+    dayComplete: "這一天的三題都完成了。",
+  },
   msg: {
     intro: {
       draw: "按住從一個點拖到下一個點，經過就畫好，可以一筆連著畫；右鍵擦掉。畫在畫板哪個位置都可以，畫對了會自動過關。",

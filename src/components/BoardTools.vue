@@ -9,7 +9,7 @@ import { useReverse } from "../composables/useReverse";
 import { t } from "../i18n";
 
 /** One toolbar for whichever play is active: every play offers the same four actions */
-const { play, tool, message, nextLevel } = useGame();
+const { play, tool, message, day, daily, next } = useGame();
 const sheets = { draw: useDrawing(), reverse: useReverse(), build: useBuild() };
 const sheet = computed(() => sheets[play.value]);
 /** a solved board only offers "clear" */
@@ -87,8 +87,9 @@ watch(message, () => (open.value = false));
       message.text()
     }}</span>
     <!-- right under the thumb once a puzzle is solved, rather than up in the top bar -->
-    <button v-if="locked" class="next" @click="nextLevel">
-      {{ t("tools.next") }}<ChevronRight :size="16" />
+    <button v-if="locked" class="next" @click="next">
+      {{ t(day && daily.solved.length === 3 ? "tools.backToLevels" : "tools.next")
+      }}<ChevronRight :size="16" />
     </button>
   </div>
 </template>

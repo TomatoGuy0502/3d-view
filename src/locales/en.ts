@@ -29,6 +29,7 @@ export default {
     copyLink: "Copy link to level {n}",
     copied: "Link copied. Paste it to open the same level.",
     copyFailed: "Could not copy. Please copy the address bar instead.",
+    copyDaily: "Copy link to this puzzle",
   },
   settings: {
     title: "Settings",
@@ -60,6 +61,7 @@ export default {
     hint: "Hint",
     reveal: "Show answer",
     next: "Next level",
+    backToLevels: "Back to levels",
   },
   panel: {
     views: "Puzzle · Three views",
@@ -96,6 +98,16 @@ export default {
     viewsBoard: "Three-view board",
   },
   toast: { newer: "A new version is out", reload: "Reload", close: "Close" },
+  daily: {
+    title: "Daily puzzles",
+    open: "Today's puzzles",
+    waiting: "Today's puzzles are not all done yet",
+    progress: "{n}/3 done",
+    streak: "{n}-day streak",
+    intro: "Daily puzzle: {intro}",
+    complete: "All three done for today! {n}-day streak.",
+    dayComplete: "All three puzzles of this day are done.",
+  },
   msg: {
     intro: {
       draw: "Press and drag from one dot to the next to draw whatever you pass; you can draw in one stroke. Right click erases. Anywhere on the board will do, and a correct drawing is accepted automatically.",

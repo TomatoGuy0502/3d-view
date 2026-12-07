@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -21,7 +22,20 @@ import SettingsButton from "./SettingsButton.vue";
  * The top bar: what to play (play + difficulty), which level, and the settings. When space is
  * short (`compact`: a phone, either way up) play, difficulty and level share one button.
  */
-const { play, mode, level, done, setPlay, setMode, setLevel, prevLevel, nextLevel } = useGame();
+const {
+  play,
+  mode,
+  level,
+  done,
+  day,
+  daily,
+  setPlay,
+  setMode,
+  setLevel,
+  prevLevel,
+  nextLevel,
+  openDaily,
+} = useGame();
 /** how a solved puzzle is marked: alone, or with the answer shown */
 const MARK = { 1: Check, 2: Contrast } as const;
 const markName = (m: Solved) => t(m === 1 ? "header.solved" : "header.helped");
@@ -70,6 +84,10 @@ async function copyLink() {
     say(() => t("header.copyFailed"), "bad");
   }
 }
+function openToday() {
+  menu.value!.close();
+  openDaily();
+}
 function pick(n: number) {
   menu.value!.close();
   setLevel(n);
@@ -86,12 +104,18 @@ function pick(n: number) {
         aria-haspopup="dialog"
         @click="open('both')"
       >
-        <span class="label"
+        <span v-if="day" class="label"
+          >{{ t("daily.title") }} · {{ t(`play.${play}`) }} ·
+          {{ t("daily.progress", { n: daily.solved.length }) }}</span
+        >
+        <span v-else class="label"
           >{{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }} ·
           <span :class="{ done: done === 1, helped: done === 2 }"
             >{{ t("header.level", { n: level })
             }}<component :is="MARK[done]" v-if="done" :size="14" /></span
         ></span>
+        <!-- today's puzzles wait inside this menu -->
+        <span v-if="daily.todayLeft" class="dot" :title="t('daily.waiting')"></span>
         <ChevronDown :size="16" />
       </button>
       <template v-else>
@@ -102,9 +126,16 @@ function pick(n: number) {
           aria-haspopup="dialog"
           @click="open('mode')"
         >
-          {{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}<ChevronDown :size="16" />
+          <template v-if="day">{{ t("daily.title") }} · {{ t(`play.${play}`) }}</template>
+          <template v-else>{{ t(`play.${play}`) }} · {{ t(`mode.${mode}`) }}</template>
+          <ChevronDown :size="16" />
         </button>
-        <div class="level">
+        <!-- a daily puzzle has no levels around it: how much of the day is done instead -->
+        <div v-if="day" class="level day">
+          {{ t("daily.progress", { n: daily.solved.length }) }} ·
+          {{ t("daily.streak", { n: daily.streak }) }}
+        </div>
+        <div v-else class="level">
           <button :aria-label="t('header.prev')" :disabled="level <= 1" @click="prevLevel">
             <ChevronLeft :size="18" />
           </button>
@@ -123,6 +154,18 @@ function pick(n: number) {
           </button>
         </div>
       </template>
+      <button
+        v-if="!compact"
+        class="today"
+        :aria-pressed="!!day"
+        :aria-label="
+          daily.todayLeft ? `${t('daily.open')} · ${t('daily.waiting')}` : t('daily.open')
+        "
+        :title="t('daily.open')"
+        @click="openDaily"
+      >
+        <CalendarDays :size="18" /><span v-if="daily.todayLeft" class="dot"></span>
+      </button>
       <SettingsButton />
       <!-- the rules sit under the question panel unless room is short; then they are here -->
       <button
@@ -157,6 +200,12 @@ function pick(n: number) {
         <div class="body">
           <template v-if="section !== 'levels'">
             <h2>{{ t("header.gameMode") }}</h2>
+            <button v-if="compact" class="today wide" :aria-pressed="!!day" @click="openToday">
+              <CalendarDays :size="16" />{{ t("daily.open") }} ·
+              {{ t("daily.progress", { n: 3 - daily.todayLeft }) }} ·
+              {{ t("daily.streak", { n: daily.streak }) }}
+              <span v-if="daily.todayLeft" class="dot" :title="t('daily.waiting')"></span>
+            </button>
             <!-- two separate choices, each under its own name: one play and one difficulty -->
             <div class="field">
               <span>{{ t("header.playGroup") }}</span>
@@ -168,6 +217,7 @@ function pick(n: number) {
                   @click="setPlay(id)"
                 >
                   {{ t(`play.${id}`) }}
+                  <Check v-if="day && daily.solved.includes(id)" class="done" :size="14" />
                 </button>
               </div>
             </div>
@@ -219,7 +269,7 @@ function pick(n: number) {
               {{ t("header.more") }}<ChevronDown :size="16" />
             </button>
             <button class="more" @click="copyLink">
-              <Link :size="16" />{{ t("header.copyLink", { n: level }) }}
+              <Link :size="16" />{{ t(day ? "header.copyDaily" : "header.copyLink", { n: level }) }}
             </button>
           </div>
         </div>
@@ -342,6 +392,31 @@ h2 {
   color: var(--good);
 }
 .helped {
+  color: var(--muted);
+}
+/* the calendar: today's three puzzles; a dot while some are still to do */
+.today {
+  position: relative;
+  padding: 7px 10px;
+}
+.today.wide {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.menu {
+  position: relative;
+}
+.level.day {
+  font-size: 14px;
   color: var(--muted);
 }
 .levels {

@@ -1,3 +1,4 @@
+import { dayNumber } from "./day";
 import { isoSolve } from "./iso";
 import { segDir } from "./lattice";
 import { blank, connected, maxTh, tight, topsVisible } from "./model";
@@ -97,7 +98,7 @@ export const PLAYS: readonly Play[] = ["draw", "reverse", "build"];
  * The puzzle of one play at one level. Each play has its own sequence, and a later play never
  * repeats the shape an earlier play has at the same level (draw keeps the original puzzles).
  */
-export function puzzleFor(play: Play, mode: Mode, level: number): Model {
+export function puzzleFor(play: Play, mode: Mode, level: number, salt = 0): Model {
   const taken: string[] = [];
   for (const [i, p] of PLAYS.entries()) {
     const m = generate(
@@ -105,10 +106,20 @@ export function puzzleFor(play: Play, mode: Mode, level: number): Model {
       level,
       // a picture must show every column's top, or the views could not be worked out from it
       (c) => (p !== "reverse" || topsVisible(c)) && !taken.includes(JSON.stringify(c)),
-      i * 500009,
+      i * 500009 + salt,
     );
     if (p === play) return m;
     taken.push(JSON.stringify(m));
   }
   throw new Error(`unknown play ${play}`);
 }
+
+/** the level whose size the daily puzzles take: cubes on a floor up to 3×3, up to 3 high */
+const DAILY_LEVEL = 8;
+
+/**
+ * The puzzle of one play on one day ("2026-12-07"): the same for everyone that day, in a random
+ * sequence of its own, and the three plays never share a shape.
+ */
+export const dailyPuzzle = (play: Play, day: string): Model =>
+  puzzleFor(play, "cube", DAILY_LEVEL, 1_000_003 * dayNumber(day));

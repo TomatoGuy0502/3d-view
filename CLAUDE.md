@@ -34,6 +34,7 @@ pnpm build                              # vue-tsc -b && vp build
 
 - `useGame.ts` holds play, difficulty, level, puzzle and the message. Importing it does nothing; `startGame(store, address)` in `src/main.ts` wires it to `localStorage` and the address bar. The address always names the puzzle on screen.
 - The level is kept per difficulty and shared by all plays. Build play is cube only.
+- Daily puzzles are a `Place` with a `day` (`"2026-12-07"`, local date via `game/day.ts`): `dailyPuzzle` seeds from the date, Progress keeps them under `daily@<day>:<play>` and counts the streak (`finishDay` only when solved on that day). `startGame` takes a clock for tests. `tutorial` (level 1 only, never daily) gates the tracing and the build guide.
 - Each play has a **sheet** (the player's answer). `sheet.ts` is the shared core: undo, keeping the sheet, the solved check and its mark, the shown answer. It reloads itself by watching `puzzle`, so a load is visible only after the watcher flush (`await Promise.resolve()` in tests).
 - `lineSheet.ts` builds the draw and reverse sheets on that core (`useDrawing`, `useReverse`); `useBuild.ts` builds the build sheet.
 - `useStroke.ts` owns press, drag and release on the line boards. Each board supplies only a `Pen`: which dot is under the pointer, which piece is near it.

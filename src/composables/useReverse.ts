@@ -3,7 +3,7 @@ import { viewSolution } from "../game/viewDrawing";
 import { views } from "../game/views";
 import { t } from "../i18n";
 import { createLineSheet } from "./lineSheet";
-import { level, puzzle } from "./useGame";
+import { puzzle, tutorial } from "./useGame";
 
 // Reverse play: the lines of the three views, drawn on grids of the right size
 const solution = computed(() => viewSolution(views(puzzle.value)));
@@ -15,7 +15,7 @@ const sheet = createLineSheet("reverse", {
   answer: () => ({ keys: [...solution.value] }),
   note: () => t("msg.noteReverse"),
   // the first puzzle shows how it is done
-  trace: () => level.value === 1,
+  trace: () => tutorial.value,
 });
 
 export const useReverse = () => sheet;

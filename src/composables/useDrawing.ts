@@ -1,7 +1,7 @@
 import { centred, diff, onBoard } from "../game/board";
 import { t } from "../i18n";
 import { createLineSheet } from "./lineSheet";
-import { level, sol } from "./useGame";
+import { sol, tutorial } from "./useGame";
 
 // Draw play: the isometric line drawing on the dot board
 const sheet = createLineSheet("draw", {
@@ -11,7 +11,7 @@ const sheet = createLineSheet("draw", {
   tidy: (keys) => (onBoard(keys) ? keys : centred(new Set(keys)).keys),
   note: () => t("msg.noteDraw"),
   // the first puzzle shows how it is done
-  trace: () => level.value === 1,
+  trace: () => tutorial.value,
 });
 
 export const useDrawing = () => sheet;

@@ -4,7 +4,7 @@ import type { Model } from "../game/types";
 import { gridEdges, views } from "../game/views";
 import { t } from "../i18n";
 import { createSheet } from "./sheet";
-import { level, puzzle, say, tool } from "./useGame";
+import { puzzle, say, tool, tutorial } from "./useGame";
 import { buzz } from "./useHaptics";
 
 // Build play: stack cubes on an N×N floor until the three views match
@@ -55,7 +55,7 @@ const matches = computed(() => matching(heights.value));
  */
 const guide = computed(() => {
   const out: { x: number; y: number; need: number }[] = [];
-  if ((level.value !== 1 && !shown.value) || solved.value) return out;
+  if ((!tutorial.value && !shown.value) || solved.value) return out;
   heights.value.forEach((col, x) =>
     col.forEach((have, y) => {
       const need = (puzzle.value.h[x]?.[y] ?? 0) - have;

@@ -59,3 +59,23 @@ test("blocked or broken storage only forgets", () => {
   expect(p.solve(draw5, false)).toBe(1);
   expect(p.level("cube")).toBe(1);
 });
+
+test("daily puzzles are kept apart from the levels, and a streak counts days finished in a row", () => {
+  const p = createProgress(memory());
+  const daily = (play: "draw" | "reverse" | "build", day: string) =>
+    ({ play, mode: "cube", level: 5, day }) as const;
+  p.solve(daily("draw", "2026-12-07"), false);
+  expect(p.mark(draw5)).toBe(0); // the level of the same number is untouched
+  expect([...p.marks("draw", "cube")]).toEqual([]);
+  expect(p.solvedOn("2026-12-07")).toEqual(["draw"]);
+
+  for (const day of ["2026-11-30", "2026-12-01", "2026-12-05", "2026-12-06"]) p.finishDay(day);
+  // today is still open: the streak runs up to yesterday
+  expect(p.streak("2026-12-07")).toBe(2);
+  p.finishDay("2026-12-07");
+  expect(p.streak("2026-12-07")).toBe(3);
+  // a day missed breaks it
+  expect(p.streak("2026-12-09")).toBe(0);
+  // across a month
+  expect(p.streak("2026-12-01")).toBe(2);
+});
